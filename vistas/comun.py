@@ -62,7 +62,12 @@ def selector_equipo() -> tuple[int, str]:
 
 
 def aviso_pendiente():
-    """Muestra (una vez) el mensaje guardado tras una acción y lo borra."""
+    """Muestra (una vez) el mensaje guardado tras una acción y lo borra.
+
+    El contenedor se crea SIEMPRE, haya mensaje o no: así las pestañas que van debajo
+    no cambian de posición y Streamlit no vuelve a la primera pestaña al recargar.
+    """
+    zona = st.container()
     mensaje = st.session_state.pop("aviso", None)
     if mensaje:
-        st.success(mensaje)
+        zona.success(mensaje)
