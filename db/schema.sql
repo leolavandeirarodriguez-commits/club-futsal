@@ -180,6 +180,16 @@ CREATE TABLE usuarios_app (
 
 
 -- ---------------------------------------------------------------------
+-- PERMISOS DE UN SOLO USO para el almacén de imágenes (migración 004)
+-- ---------------------------------------------------------------------
+CREATE TABLE tokens_almacen (
+    token     text PRIMARY KEY CHECK (length(token) >= 40),
+    accion    text NOT NULL CHECK (accion IN ('subir', 'descargar', 'borrar')),
+    rutas     text[] NOT NULL CHECK (cardinality(rutas) BETWEEN 1 AND 50),
+    creado_en timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------
 -- Regla: asistencia y estadísticas solo de jugadores del mismo equipo.
 -- Se comprueba al registrar; si el jugador cambia después de equipo,
 -- su historial anterior se conserva.

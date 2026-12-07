@@ -38,9 +38,10 @@ asistencia, tareas, ejercicios y partidos de un club de fútbol sala.
 
 ## Secretos
 
-Las credenciales reales nunca se suben a GitHub. Secrets que usa la app: `DB_PASSWORD`
-(contraseña de la base de datos) y, para las imágenes, `SUPABASE_SECRET_KEY` (clave `sb_secret_…`,
-solo en el servidor). Plantillas con valores ficticios:
+Las credenciales reales nunca se suben a GitHub. El único Secret que usa la app es `DB_PASSWORD`
+(contraseña de la base de datos). Las imágenes no necesitan clave en la app: la Edge Function
+`imagenes-ejercicios` (en `supabase/functions/`) usa la clave secreta que Supabase guarda dentro y
+solo actúa con un permiso de un solo uso que la app crea en `club.tokens_almacen` (migración 004). Plantillas con valores ficticios:
 `.env.example` (desarrollo local) y `.streamlit/secrets.toml.example` (Streamlit Cloud).
 
 ## Pruebas

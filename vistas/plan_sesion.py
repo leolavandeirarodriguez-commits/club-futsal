@@ -7,14 +7,14 @@ from club import almacen
 from club import repositorio as repo
 from club.plan import (DIFICULTAD, IMAGEN_MAX_BYTES, TIPOS_TAREA, avisos_duracion, ruta_imagen,
                        validar_ejercicio, validar_imagen, validar_tarea)
-from vistas.comun import escribir, leer, solo_lectura
+from vistas.comun import escribir, leer, motor, solo_lectura
 
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=200)
 def _imagen(ruta: str) -> bytes | None:
     """Descarga la imagen desde el bucket privado (en el servidor). None si no se puede."""
     try:
-        return almacen.descargar(ruta)
+        return almacen.descargar(motor(), ruta)
     except Exception:
         return None
 
@@ -24,7 +24,7 @@ def _borrar_del_almacen(rutas: list[str]) -> str:
     if not rutas:
         return ""
     try:
-        almacen.borrar(rutas)
+        almacen.borrar(motor(), rutas)
         return ""
     except Exception:
         return " (la imagen se quitó del ejercicio, pero no se pudo borrar del almacén)"
@@ -36,7 +36,7 @@ def _subir_imagen(archivo, ejercicio_id: int, equipo_id: int) -> tuple[bool, str
         return False, error
     ruta = ruta_imagen(equipo_id, ejercicio_id, archivo.name)
     try:
-        almacen.subir(ruta, archivo.getvalue(), tipo)
+        almacen.subir(motor(), ruta, archivo.getvalue(), tipo)
     except Exception as exc:
         return False, str(exc)
 
@@ -63,8 +63,6 @@ def _ficha_ejercicio(e: dict, equipo_id: int, puede_editar: bool, hay_almacen: b
                     st.image(contenido, width="stretch")
                 else:
                     st.caption("🖼️ No se pudo cargar la imagen.")
-            elif e["imagen_path"]:
-                st.caption("🖼️ Tiene imagen (falta configurar el almacén para verla).")
             else:
                 st.caption("Sin imagen")
         with der:
@@ -170,8 +168,6 @@ def mostrar_plan(sesion_id: int, equipo_id: int, puede_editar: bool) -> None:
         st.info(s["observaciones"])
     for aviso in avisos_duracion(s["duracion_min"], tareas, ejercicios):
         st.warning(aviso)
-    if puede_editar and not hay_almacen:
-        st.caption("🖼️ Las imágenes de los ejercicios se activan al añadir SUPABASE_SECRET_KEY en los Secrets.")
 
     # Tareas y ejercicios
     st.subheader("Tareas")

@@ -1,73 +1,66 @@
-"""Imágenes de ejercicios en un bucket PRIVADO de Supabase Storage.
+"""Imágenes de ejercicios en el bucket PRIVADO «ejercicios» de Supabase Storage.
 
-Solo el servidor de la app (Streamlit) usa la clave secreta, que se envía en la
-cabecera `apikey` (las claves sb_secret_ no son JWT y no van en Authorization).
-Las imágenes se descargan desde el servidor y se muestran en la página: nunca se
+La clave secreta NO está en la app: vive dentro de Supabase. La app, con su conexión a la
+base de datos, crea un permiso de un solo uso (club.tokens_almacen) para una acción y unas
+rutas concretas, y se lo entrega a la Edge Function «imagenes-ejercicios», que hace la
+operación. Las imágenes se descargan en el servidor y se muestran en la página: nunca se
 publica una dirección pública del archivo.
 """
 from __future__ import annotations
 
+import base64
+import secrets
+
 import requests
+from sqlalchemy import text
 
 from club.conexion import PROYECTO_REF
-from club.config import leer_secreto
-from club.plan import BUCKET, ruta_valida
+from club.plan import ruta_valida
 
-TIEMPO = 15
-
-
-class AlmacenNoConfigurado(RuntimeError):
-    pass
+FUNCION = f"https://{PROYECTO_REF}.supabase.co/functions/v1/imagenes-ejercicios"
+TIEMPO = 20
 
 
 class ErrorAlmacen(RuntimeError):
-    pass
-
-
-def _base_y_cabeceras() -> tuple[str, dict]:
-    clave = (leer_secreto("SUPABASE_SECRET_KEY") or "").strip()
-    if not clave:
-        raise AlmacenNoConfigurado("Falta SUPABASE_SECRET_KEY en los Secrets de Streamlit.")
-    url = (leer_secreto("SUPABASE_URL") or f"https://{PROYECTO_REF}.supabase.co").rstrip("/")
-    return f"{url}/storage/v1", {"apikey": clave}
+    """Mensaje que se puede mostrar (sin claves ni rutas internas)."""
 
 
 def configurado() -> bool:
+    return True
+
+
+def _permiso(motor, accion: str, rutas: list[str]) -> str:
+    if not rutas or not all(ruta_valida(r) for r in rutas):
+        raise ErrorAlmacen("Ruta de imagen no válida.")
+    token = secrets.token_urlsafe(48)
+    with motor.begin() as conn:
+        conn.execute(text("INSERT INTO club.tokens_almacen (token, accion, rutas) VALUES (:t, :a, :r)"),
+                     dict(t=token, a=accion, r=list(rutas)))
+    return token
+
+
+def _llamar(cuerpo: dict, accion: str) -> requests.Response:
     try:
-        _base_y_cabeceras()
-        return True
-    except AlmacenNoConfigurado:
-        return False
-
-
-def _comprobar(r: requests.Response, accion: str) -> None:
+        r = requests.post(FUNCION, json=cuerpo, timeout=TIEMPO)
+    except requests.RequestException:
+        raise ErrorAlmacen(f"No se pudo {accion} la imagen: el almacén no responde.") from None
     if r.status_code >= 400:
-        # Nunca se incluye la clave; solo el código y un texto corto del servidor
         raise ErrorAlmacen(f"No se pudo {accion} la imagen (código {r.status_code}).")
+    return r
 
 
-def subir(ruta: str, contenido: bytes, content_type: str) -> None:
-    if not ruta_valida(ruta):
-        raise ErrorAlmacen("Ruta de imagen no válida.")
-    base, cab = _base_y_cabeceras()
-    r = requests.post(f"{base}/object/{BUCKET}/{ruta}", data=contenido, timeout=TIEMPO,
-                      headers={**cab, "Content-Type": content_type, "x-upsert": "false"})
-    _comprobar(r, "subir")
+def subir(motor, ruta: str, contenido: bytes, content_type: str) -> None:
+    token = _permiso(motor, "subir", [ruta])
+    _llamar({"token": token, "content_type": content_type,
+             "data_base64": base64.b64encode(contenido).decode("ascii")}, "subir")
 
 
-def descargar(ruta: str) -> bytes:
-    if not ruta_valida(ruta):
-        raise ErrorAlmacen("Ruta de imagen no válida.")
-    base, cab = _base_y_cabeceras()
-    r = requests.get(f"{base}/object/authenticated/{BUCKET}/{ruta}", headers=cab, timeout=TIEMPO)
-    _comprobar(r, "descargar")
-    return r.content
+def descargar(motor, ruta: str) -> bytes:
+    token = _permiso(motor, "descargar", [ruta])
+    return _llamar({"token": token}, "descargar").content
 
 
-def borrar(rutas: list[str]) -> None:
+def borrar(motor, rutas: list[str]) -> None:
     rutas = [r for r in rutas if r and ruta_valida(r)]
-    if not rutas:
-        return
-    base, cab = _base_y_cabeceras()
-    r = requests.delete(f"{base}/object/{BUCKET}", json={"prefixes": rutas}, headers=cab, timeout=TIEMPO)
-    _comprobar(r, "borrar")
+    if rutas:
+        _llamar({"token": _permiso(motor, "borrar", rutas)}, "borrar")
