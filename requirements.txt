@@ -1,0 +1,6 @@
+# Versiones compatibles con Python 3.12 (Streamlit Community Cloud > Advanced settings > Python 3.12)
+streamlit>=1.50,<2
+SQLAlchemy>=2.0.30,<2.1
+psycopg2-binary>=2.9.10,<3
+pandas>=2.2,<4
+openpyxl>=3.1,<4

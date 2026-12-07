@@ -1,0 +1,100 @@
+"""Ejecuta cada consulta de club/consultas.py contra un PostgreSQL de PRUEBAS con datos ficticios.
+
+Uso:  python tests/db/probar_consultas.py "<cadena psql de la base de pruebas>"
+Nunca lo uses contra una base con datos reales: escribe datos y los deshace al final.
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from club.consultas import SQL  # noqa: E402
+
+
+def literal(v):
+    if v is None:
+        return "NULL"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def sustituir(sql, params):
+    return re.sub(r"(?<!:):([a-z_]+)", lambda m: literal(params[m.group(1)]), sql)
+
+
+def psql(dsn, sql):
+    r = subprocess.run(["psql", dsn, "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-c", sql],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip())
+    return r.stdout.strip()
+
+
+def filas(dsn, clave, **params):
+    salida = psql(dsn, f"SELECT coalesce(json_agg(t), '[]') FROM ({sustituir(SQL[clave], params)}) t")
+    return json.loads(salida)
+
+
+def main(dsn):
+    ok = 0
+    def comprobar(cond, texto):
+        nonlocal ok
+        print(("✔ " if cond else "✘ ") + texto)
+        if not cond:
+            raise SystemExit(1)
+        ok += 1
+
+    eq = filas(dsn, "equipos")
+    comprobar(len(eq) == 2 and "·" in eq[0]["etiqueta"], f"equipos: {[e['etiqueta'] for e in eq]}")
+    juv = next(e["id"] for e in eq if e["categoria"] == "Juvenil")
+    comprobar(len(filas(dsn, "jugadores", equipo_id=juv)) == 3, "jugadores del juvenil = 3")
+    tec = filas(dsn, "tecnicos", equipo_id=juv)
+    comprobar(tec[0]["cargo"] == "primer entrenador", "el primer entrenador aparece primero (valor precargado)")
+    ses = filas(dsn, "sesiones", equipo_id=juv)
+    comprobar(len(ses) == 2 and ses[0]["fecha"] > ses[1]["fecha"], "sesiones, la más reciente primero")
+    lista = filas(dsn, "lista_asistencia", sesion_id=ses[0]["id"])
+    comprobar(len(lista) == 3 and all(x["tipo"] for x in lista), "lista de asistencia con lo ya registrado")
+    res = filas(dsn, "resumen_asistencia", equipo_id=juv)
+    comprobar([r["porcentaje_asistencia"] for r in res] == [100.0, 100.0, 50.0], "porcentajes 100/100/50")
+    comprobar(len(filas(dsn, "asistencia_por_sesion", equipo_id=juv)) == 2, "asistencia por sesión")
+    comprobar(filas(dsn, "contadores")[0]["jugadores"] == 4, "contadores")
+    comprobar(len(filas(dsn, "jugadores_para_comparar")) == 4, "jugadores para comparar (todos los equipos)")
+
+    # Escrituras dentro de una transacción que se deshace
+    s_nueva = dict(equipo_id=juv, tecnico_id=tec[0]["id"], espacio_id=None, fecha="2026-12-10",
+                   hora="18:00", duracion_min=90, observaciones=None)
+    j1 = lista[0]["jugador_id"]
+    script = f"""
+      BEGIN;
+      CREATE TEMP TABLE r(paso text, valor text);
+      WITH s AS ({sustituir(SQL['crear_sesion'], s_nueva)}) INSERT INTO r SELECT 'sesion_creada', count(*) FROM s;
+      WITH s AS ({sustituir(SQL['crear_sesion'], s_nueva)}) INSERT INTO r SELECT 'sesion_repetida', count(*) FROM s;
+      {sustituir(SQL['guardar_asistencia'], dict(sesion_id=ses[0]['id'], jugador_id=j1, tipo='lesionado'))};
+      {sustituir(SQL['guardar_asistencia'], dict(sesion_id=ses[0]['id'], jugador_id=j1, tipo='lesionado'))};
+      INSERT INTO r SELECT 'asistencias_j1', count(*)::text || ':' || max(tipo)
+        FROM club.asistencias WHERE sesion_id={ses[0]['id']} AND jugador_id={j1};
+      WITH n AS ({sustituir(SQL['crear_jugador'], dict(equipo_id=juv, dorsal=33, posicion=None,
+                 nombre='Nuevo (ficticio)', apellidos=None, dni=None, fecha_nacimiento=None, altura_cm=None,
+                 peso_kg=None, telefono=None, email=None, disponibilidad='disponible'))})
+        INSERT INTO r SELECT 'jugador_creado', count(*) FROM n;
+      SELECT json_agg(r) FROM r;
+      ROLLBACK;"""
+    r = subprocess.run(["psql", dsn, "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1"], input=script,
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(r.stderr)
+    salida = r.stdout[r.stdout.index("["):r.stdout.rindex("]") + 1]
+    pasos = {x["paso"]: x["valor"] for x in json.loads(salida)}
+    comprobar(pasos["sesion_creada"] == "1", "crear sesión")
+    comprobar(pasos["sesion_repetida"] == "0", "crear la misma sesión otra vez no duplica")
+    comprobar(pasos["asistencias_j1"] == "1:lesionado", "guardar asistencia dos veces actualiza sin duplicar")
+    comprobar(pasos["jugador_creado"] == "1", "crear jugador")
+    comprobar(len(filas(dsn, "sesiones", equipo_id=juv)) == 2, "todo deshecho al final (base intacta)")
+    print(f"\n{ok} comprobaciones superadas")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
