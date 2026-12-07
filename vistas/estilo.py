@@ -4,7 +4,9 @@ import streamlit as st
 CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap');
-html, body, [class*="st-"], .stMarkdown, button, input, textarea { font-family: 'Barlow', system-ui, sans-serif; }
+/* Solo el texto: los iconos de Streamlit usan su propia fuente y no deben heredarla */
+html, body, .stApp, .stMarkdown p, .stMarkdown li, label, input, textarea { font-family: 'Barlow', system-ui, sans-serif; }
+[data-testid="stIconMaterial"], .material-symbols-rounded { font-family: 'Material Symbols Rounded' !important; }
 h1, h2, h3, [data-testid="stMetricValue"] { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif !important;
   text-transform: uppercase; letter-spacing: .01em; }
 h1 { font-weight: 800 !important; color: #173e85; }
