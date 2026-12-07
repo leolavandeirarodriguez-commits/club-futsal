@@ -1,0 +1,34 @@
+# --- Secretos: NUNCA al repositorio ---
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+
+# --- Copias de seguridad y datos privados ---
+backups/
+*.dump
+*.backup
+*.sql.gz
+datos_privados/
+importaciones/
+*.xlsx
+*.csv
+!tests/fixtures/*.csv
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
