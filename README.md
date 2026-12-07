@@ -20,6 +20,7 @@ asistencia, tareas, ejercicios y partidos de un club de fútbol sala.
 | `club/repositorio.py` | Lecturas y escrituras (transacciones) con SQLAlchemy. |
 | `club/importacion.py` | Lectura y validación de Excel/CSV de jugadores. |
 | `club/partidos.py` | Reglas de la hoja de partido (resultado y estadísticas). |
+| `club/plan.py`, `club/almacen.py` | Plan de sesión e imágenes en el bucket privado `ejercicios`. |
 | `club/permisos.py` | Cargos y permisos. |
 | `club/dominio.py` | Valores permitidos y reglas compartidas. |
 | `club/db.py`, `club/config.py` | Conexión y secretos. |
@@ -37,7 +38,9 @@ asistencia, tareas, ejercicios y partidos de un club de fútbol sala.
 
 ## Secretos
 
-Las credenciales reales nunca se suben a GitHub. Plantillas con valores ficticios:
+Las credenciales reales nunca se suben a GitHub. Secrets que usa la app: `DB_PASSWORD`
+(contraseña de la base de datos) y, para las imágenes, `SUPABASE_SECRET_KEY` (clave `sb_secret_…`,
+solo en el servidor). Plantillas con valores ficticios:
 `.env.example` (desarrollo local) y `.streamlit/secrets.toml.example` (Streamlit Cloud).
 
 ## Pruebas
@@ -72,5 +75,5 @@ clase con datos ficticios y la app está publicada como **privada** en Streamlit
       (lógica y SQL probados; pantallas pendientes de verificar en Streamlit Cloud).
 - [x] Fase 2: acceso por DNI con 5 cargos, permisos en servidor y aspecto del prototipo.
 - [x] Fase 3: partidos y estadísticas por jugador (modelo E-R), con balance y estadísticas de temporada.
-- [ ] Fase 4: plan de sesión con tareas y ejercicios (con imagen en Storage).
+- [x] Fase 4: plan de sesión con tareas y ejercicios; imágenes en bucket privado de Supabase Storage (migración 003).
 - [x] Despliegue en Streamlit Community Cloud (app privada, conectada a Supabase por Session pooler).

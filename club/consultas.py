@@ -208,4 +208,56 @@ SQL = {
         SELECT count(*) AS partidos, coalesce(sum(goles), 0) AS goles,
                coalesce(sum(asistencias), 0) AS asistencias, coalesce(sum(minutos), 0) AS minutos
         FROM club.participaciones WHERE jugador_id = :jugador_id""",
+    # ---------------------------------------------------------------- fase 4: plan de sesión
+    "sesion_detalle": """
+        SELECT s.id, s.equipo_id, s.fecha, s.hora, s.duracion_min, s.observaciones,
+               t.nombre || coalesce(' ' || t.apellidos, '') AS tecnico, t.cargo,
+               e.nombre AS espacio, e.ubicacion, e.capacidad
+        FROM club.sesiones s
+        LEFT JOIN club.tecnicos t ON t.id = s.tecnico_id
+        LEFT JOIN club.espacios e ON e.id = s.espacio_id
+        WHERE s.id = :sesion_id""",
+    "tareas_sesion": """
+        SELECT id, orden, tipo, duracion_min, objetivo FROM club.tareas
+        WHERE sesion_id = :sesion_id ORDER BY orden""",
+    "ejercicios_sesion": """
+        SELECT e.id, e.tarea_id, e.orden, e.nombre, e.tipo, e.descripcion, e.duracion_min,
+               e.dificultad, e.material, e.objetivo, e.imagen_path
+        FROM club.ejercicios e JOIN club.tareas t ON t.id = e.tarea_id
+        WHERE t.sesion_id = :sesion_id ORDER BY t.orden, e.orden""",
+    # Las escrituras comprueban en SQL que la sesión es del equipo indicado
+    "crear_tarea": """
+        INSERT INTO club.tareas (sesion_id, orden, tipo, duracion_min, objetivo)
+        SELECT s.id, coalesce((SELECT max(orden) FROM club.tareas WHERE sesion_id = s.id), 0) + 1,
+               :tipo, :duracion_min, :objetivo
+        FROM club.sesiones s WHERE s.id = :sesion_id AND s.equipo_id = :equipo_id
+        RETURNING id""",
+    "crear_ejercicio": """
+        INSERT INTO club.ejercicios (tarea_id, orden, nombre, tipo, descripcion, duracion_min,
+                                     dificultad, material, objetivo)
+        SELECT t.id, coalesce((SELECT max(orden) FROM club.ejercicios WHERE tarea_id = t.id), 0) + 1,
+               :nombre, :tipo, :descripcion, :duracion_min, :dificultad, :material, :objetivo
+        FROM club.tareas t JOIN club.sesiones s ON s.id = t.sesion_id
+        WHERE t.id = :tarea_id AND s.equipo_id = :equipo_id
+        RETURNING id""",
+    "imagen_actual": """
+        SELECT e.imagen_path FROM club.ejercicios e
+        JOIN club.tareas t ON t.id = e.tarea_id JOIN club.sesiones s ON s.id = t.sesion_id
+        WHERE e.id = :ejercicio_id AND s.equipo_id = :equipo_id""",
+    "poner_imagen": """
+        UPDATE club.ejercicios e SET imagen_path = :imagen_path
+        FROM club.tareas t JOIN club.sesiones s ON s.id = t.sesion_id
+        WHERE e.id = :ejercicio_id AND t.id = e.tarea_id AND s.equipo_id = :equipo_id
+        RETURNING e.id""",
+    "borrar_ejercicio": """
+        DELETE FROM club.ejercicios e USING club.tareas t, club.sesiones s
+        WHERE e.id = :ejercicio_id AND t.id = e.tarea_id AND s.id = t.sesion_id
+          AND s.equipo_id = :equipo_id
+        RETURNING e.imagen_path""",
+    "imagenes_tarea": """
+        SELECT e.imagen_path FROM club.ejercicios e WHERE e.tarea_id = :tarea_id AND e.imagen_path IS NOT NULL""",
+    "borrar_tarea": """
+        DELETE FROM club.tareas t USING club.sesiones s
+        WHERE t.id = :tarea_id AND s.id = t.sesion_id AND s.equipo_id = :equipo_id
+        RETURNING t.id""",
 }

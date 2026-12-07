@@ -6,6 +6,7 @@ import streamlit as st
 from club import repositorio as repo
 from club.dominio import TIPOS_ASISTENCIA
 from vistas.comun import aviso_pendiente, escribir, leer, puede_aqui, selector_equipo, solo_lectura
+from vistas.plan_sesion import mostrar_plan
 
 equipo_id, equipo = selector_equipo()
 st.title("Sesiones")
@@ -15,7 +16,22 @@ aviso_pendiente()
 puede_lista = puede_aqui("asistencia", equipo_id)
 puede_crear = puede_aqui("sesiones", equipo_id)
 sesiones = leer(repo.listar_sesiones, equipo_id)
-pestanas = st.tabs(["Pasar lista" if puede_lista else "Asistencia"] + (["Nueva sesión"] if puede_crear else []))
+
+# La sesión se elige una vez y la comparten «Pasar lista» y «Plan de sesión»
+sesion_id = None
+if sesiones:
+    ids = [s["id"] for s in sesiones]
+    etiquetas = {s["id"]: f"{s['fecha']:%d/%m/%Y} · {s['hora']:%H:%M}"
+                          + (f" · {s['espacio']}" if s["espacio"] else "")
+                          + ("" if s["registrados"] else " · sin pasar lista")
+                 for s in sesiones}
+    actual = st.session_state.get("sesion_actual")
+    sesion_id = st.selectbox("Sesión", ids, index=ids.index(actual) if actual in ids else 0,
+                             format_func=etiquetas.get)
+    st.session_state["sesion_actual"] = sesion_id
+
+pestanas = st.tabs(["Pasar lista" if puede_lista else "Asistencia", "Plan de sesión"]
+                   + (["Nueva sesión"] if puede_crear else []))
 pestana_lista = pestanas[0]
 
 
@@ -31,16 +47,6 @@ with pestana_lista:
         st.info("No hay sesiones de este equipo."
                 + (" Crea una en la pestaña **Nueva sesión**." if puede_crear else ""))
     else:
-        ids = [s["id"] for s in sesiones]
-        etiquetas = {s["id"]: f"{s['fecha']:%d/%m/%Y} · {s['hora']:%H:%M}"
-                              + (f" · {s['espacio']}" if s["espacio"] else "")
-                              + ("" if s["registrados"] else " · sin pasar lista")
-                     for s in sesiones}
-        actual = st.session_state.get("sesion_actual")
-        sesion_id = st.selectbox("Sesión", ids, index=ids.index(actual) if actual in ids else 0,
-                                 format_func=etiquetas.get)
-        st.session_state["sesion_actual"] = sesion_id
-
         lista = leer(repo.lista_asistencia, sesion_id)
         if not lista:
             st.info("Este equipo no tiene jugadores. Añádelos en **Plantilla**.")
@@ -94,9 +100,16 @@ with pestana_lista:
                     st.error(resultado)
 
 # ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
+with pestanas[1]:
+    if not sesiones:
+        st.info("No hay sesiones de este equipo.")
+    else:
+        mostrar_plan(sesion_id, equipo_id, puede_crear)
+
 if not puede_crear:
     st.stop()
-pestana_nueva = pestanas[1]
+pestana_nueva = pestanas[2]
 
 with pestana_nueva:
     tecnicos = leer(repo.listar_tecnicos, equipo_id)

@@ -94,6 +94,15 @@ def main(dsn):
     comprobar(filas(dsn, "proximo_partido", equipo_id=juv, hoy="2026-12-01") == [], "sin próximo partido")
     comprobar(filas(dsn, "ficha_partidos", jugador_id=jug[0]["jugador_id"])[0]["goles"] == 2, "goles en la ficha")
 
+    # Fase 4: plan de sesión
+    s_plan = next(s for s in ses if s["fecha"] == "2026-12-01")["id"]
+    det = filas(dsn, "sesion_detalle", sesion_id=s_plan)[0]
+    comprobar(det["espacio"] == "Pabellón Prueba 1" and det["tecnico"].startswith("Ana"), "detalle de la sesión")
+    tar = filas(dsn, "tareas_sesion", sesion_id=s_plan)
+    comprobar([t["orden"] for t in tar] == [1, 2], "tareas en orden")
+    eje = filas(dsn, "ejercicios_sesion", sesion_id=s_plan)
+    comprobar(len(eje) == 2 and eje[0]["tarea_id"] == tar[0]["id"], "ejercicios de la sesión")
+
     # Escrituras dentro de una transacción que se deshace
     s_nueva = dict(equipo_id=juv, tecnico_id=tec[0]["id"], espacio_id=None, fecha="2026-12-10",
                    hora="18:00", duracion_min=90, observaciones=None)
@@ -131,6 +140,25 @@ def main(dsn):
       INSERT INTO r SELECT 'tras_quitar', count(*) FROM club.participaciones WHERE partido_id={par[0]['id']};
       WITH u AS ({sustituir(SQL['guardar_resultado'], dict(partido_id=par[0]['id'], equipo_id=juv + 1,
                  goles_favor=9, goles_contra=0))}) INSERT INTO r SELECT 'resultado_otro_equipo', count(*) FROM u;
+      WITH n AS ({sustituir(SQL['crear_tarea'], dict(sesion_id=s_plan, equipo_id=juv, tipo='Táctica',
+                 duracion_min=20, objetivo=None))}) INSERT INTO r SELECT 'tarea_creada', count(*) FROM n;
+      INSERT INTO r SELECT 'orden_nueva', max(orden) FROM club.tareas WHERE sesion_id={s_plan};
+      WITH n AS ({sustituir(SQL['crear_tarea'], dict(sesion_id=s_plan, equipo_id=juv + 1, tipo='Táctica',
+                 duracion_min=20, objetivo=None))}) INSERT INTO r SELECT 'tarea_otro_equipo', count(*) FROM n;
+      WITH n AS ({sustituir(SQL['crear_ejercicio'], dict(tarea_id=tar[0]['id'], equipo_id=juv, nombre='Nuevo (ficticio)',
+                 tipo=None, descripcion=None, duracion_min=5, dificultad=1, material=None, objetivo=None))})
+        INSERT INTO r SELECT 'ejercicio_creado', count(*) FROM n;
+      INSERT INTO r SELECT 'ejercicio_orden', max(orden) FROM club.ejercicios WHERE tarea_id={tar[0]['id']};
+      WITH n AS ({sustituir(SQL['crear_ejercicio'], dict(tarea_id=tar[0]['id'], equipo_id=juv + 1, nombre='X',
+                 tipo=None, descripcion=None, duracion_min=None, dificultad=None, material=None, objetivo=None))})
+        INSERT INTO r SELECT 'ejercicio_otro_equipo', count(*) FROM n;
+      WITH u AS ({sustituir(SQL['poner_imagen'], dict(ejercicio_id=eje[0]['id'], equipo_id=juv,
+                 imagen_path='equipo-1/ejercicio-1/' + 'a' * 32 + '.png'))}) INSERT INTO r SELECT 'imagen_puesta', count(*) FROM u;
+      WITH d AS ({sustituir(SQL['borrar_ejercicio'], dict(ejercicio_id=eje[0]['id'], equipo_id=juv + 1))})
+        INSERT INTO r SELECT 'borrar_otro_equipo', count(*) FROM d;
+      WITH d AS ({sustituir(SQL['borrar_tarea'], dict(tarea_id=tar[1]['id'], equipo_id=juv))})
+        INSERT INTO r SELECT 'tarea_borrada', count(*) FROM d;
+      INSERT INTO r SELECT 'ejercicios_tras_borrar', count(*) FROM club.ejercicios WHERE tarea_id={tar[1]['id']};
       SELECT json_agg(r) FROM r;
       ROLLBACK;"""
     r = subprocess.run(["psql", dsn, "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1"], input=script,
@@ -150,6 +178,14 @@ def main(dsn):
     comprobar(pasos["participacion_j1"] == "1:12", "guardar estadísticas dos veces actualiza sin duplicar")
     comprobar(pasos["tras_quitar"] == "2", "desmarcar «Jugó» quita solo a ese jugador")
     comprobar(pasos["resultado_otro_equipo"] == "0", "no cambia el resultado de otro equipo")
+    comprobar(pasos["tarea_creada"] == "1" and pasos["orden_nueva"] == "3", "crear tarea con orden siguiente")
+    comprobar(pasos["tarea_otro_equipo"] == "0", "no crea tareas en sesiones de otro equipo")
+    comprobar(pasos["ejercicio_creado"] == "1" and pasos["ejercicio_orden"] == "2", "crear ejercicio con orden siguiente")
+    comprobar(pasos["ejercicio_otro_equipo"] == "0", "no crea ejercicios en otro equipo")
+    comprobar(pasos["imagen_puesta"] == "1", "guardar la ruta de la imagen")
+    comprobar(pasos["borrar_otro_equipo"] == "0", "no borra ejercicios de otro equipo")
+    comprobar(pasos["tarea_borrada"] == "1" and pasos["ejercicios_tras_borrar"] == "0",
+              "borrar tarea borra sus ejercicios")
     comprobar(len(filas(dsn, "sesiones", equipo_id=juv)) == 2, "todo deshecho al final (base intacta)")
     print(f"\n{ok} comprobaciones superadas")
 

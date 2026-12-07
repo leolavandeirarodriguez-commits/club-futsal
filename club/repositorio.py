@@ -154,3 +154,55 @@ def guardar_hoja(conn, partido_id: int, equipo_id: int, goles_favor, goles_contr
             conn.execute(text(SQL["quitar_participacion"]),
                          dict(partido_id=partido_id, jugador_id=f["jugador_id"]))
     return jugaron
+
+
+# ---------------------------------------------------------------- plan de sesión
+def sesion_detalle(conn, sesion_id):
+    filas = _filas(conn, "sesion_detalle", sesion_id=sesion_id)
+    return filas[0] if filas else None
+
+
+def tareas_sesion(conn, sesion_id):       return _filas(conn, "tareas_sesion", sesion_id=sesion_id)
+def ejercicios_sesion(conn, sesion_id):   return _filas(conn, "ejercicios_sesion", sesion_id=sesion_id)
+
+
+def _uno(conn, clave, **params):
+    valor = conn.execute(text(SQL[clave]), params).scalar_one_or_none()
+    if valor is None:
+        raise ValueError("Ese elemento no existe o no pertenece a este equipo.")
+    return valor
+
+
+def crear_tarea(conn, sesion_id, equipo_id, tipo, duracion_min, objetivo) -> int:
+    return _uno(conn, "crear_tarea", sesion_id=sesion_id, equipo_id=equipo_id, tipo=tipo,
+                duracion_min=duracion_min, objetivo=objetivo)
+
+
+def crear_ejercicio(conn, tarea_id, equipo_id, datos: dict) -> int:
+    return _uno(conn, "crear_ejercicio", tarea_id=tarea_id, equipo_id=equipo_id, **{k: datos.get(k) for k in (
+        "nombre", "tipo", "descripcion", "duracion_min", "dificultad", "material", "objetivo")})
+
+
+def imagen_actual(conn, ejercicio_id, equipo_id):
+    return conn.execute(text(SQL["imagen_actual"]),
+                        dict(ejercicio_id=ejercicio_id, equipo_id=equipo_id)).scalar_one_or_none()
+
+
+def poner_imagen(conn, ejercicio_id, equipo_id, imagen_path) -> int:
+    return _uno(conn, "poner_imagen", ejercicio_id=ejercicio_id, equipo_id=equipo_id, imagen_path=imagen_path)
+
+
+def borrar_ejercicio(conn, ejercicio_id, equipo_id) -> list[str]:
+    """Devuelve las rutas de imagen que hay que borrar del almacén."""
+    filas = conn.execute(text(SQL["borrar_ejercicio"]),
+                         dict(ejercicio_id=ejercicio_id, equipo_id=equipo_id)).all()
+    if not filas:
+        raise ValueError("Ese ejercicio no existe o no pertenece a este equipo.")
+    return [f[0] for f in filas if f[0]]
+
+
+def borrar_tarea(conn, tarea_id, equipo_id) -> list[str]:
+    """Borra la tarea y sus ejercicios. Devuelve las rutas de imagen que hay que borrar."""
+    rutas = [f[0] for f in conn.execute(text(SQL["imagenes_tarea"]), dict(tarea_id=tarea_id)).all()]
+    _uno(conn, "borrar_tarea", tarea_id=tarea_id, equipo_id=equipo_id)
+    return rutas
