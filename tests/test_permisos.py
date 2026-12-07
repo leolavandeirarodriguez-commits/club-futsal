@@ -28,8 +28,13 @@ def test_directivo_disponibilidad_y_resumen():
 
 
 def test_presidente_todo():
-    for p in ("sesiones", "asistencia", "jugadores", "disponibilidad", "resumen", "configuracion"):
+    for p in ("sesiones", "asistencia", "jugadores", "disponibilidad", "partidos", "resumen", "configuracion"):
         assert puede(PRESIDENTE, p, 2)
+
+
+def test_partidos_entrenador_su_equipo():
+    assert puede(ENTRENADOR, "partidos", 1) and not puede(ENTRENADOR, "partidos", 2)
+    assert not puede(DIRECTIVO, "partidos", 1) and not puede(INVITADO, "partidos", 1)
 
 
 def test_mensaje_dice_quien_puede():

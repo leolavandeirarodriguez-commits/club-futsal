@@ -23,12 +23,15 @@ if puede_aqui("perfil") and yo.jugador_id:
         asis = leer(repo.ficha_asistencia, yo.jugador_id) or {}
         mi_equipo = next(e["etiqueta"] for e in equipos if e["id"] == yo.equipo_id)
         prox = leer(repo.proxima_sesion, yo.equipo_id, hoy)
+        fp = leer(repo.ficha_partidos, yo.jugador_id)
         st.markdown(
             f'<div class="tarjeta activa"><span class="dorsal">{mio["dorsal"] or "–"}</span> '
             f'<b>{mio["nombre"]} {mio["apellidos"] or ""}</b> {pill_disponibilidad(mio["disponibilidad"])}'
             f'<div class="sub">{(mio["posicion"] or "posición desconocida").capitalize()} · {mi_equipo}</div>'
             f'<div class="nums"><div><b>{asis.get("porcentaje_asistencia") or 0:.0f}%</b><span>asistencia</span></div>'
-            f'<div><b>{asis.get("presentes", 0)}</b><span>entrenos</span></div></div>'
+            f'<div><b>{asis.get("presentes", 0)}</b><span>entrenos</span></div>'
+            f'<div><b>{fp["goles"]}</b><span>goles</span></div><div><b>{fp["asistencias"]}</b><span>asist.</span></div>'
+            f'<div><b>{fp["minutos"]}\'</b><span>minutos</span></div></div>'
             + (f'<div class="sub" style="margin-top:8px">Próximo entreno: {prox["fecha"]:%d/%m} a las '
                f'{prox["hora"]:%H:%M}{" en " + prox["espacio"] if prox["espacio"] else ""}</div>' if prox else "")
             + "</div>", unsafe_allow_html=True)
@@ -68,6 +71,31 @@ if prox:
     st.page_link("vistas/sesiones.py", label="Ir a Sesiones", icon=":material/arrow_forward:")
 else:
     st.info("No hay sesiones programadas para este equipo.")
+
+# ------------------------------------------------------------------ partidos
+pp = leer(repo.proximo_partido, equipo_id, hoy)
+st.subheader("Próximo partido")
+if pp:
+    donde = "vs" if pp["local_visitante"] != "visitante" else "en casa de"
+    st.markdown(f'<div class="tarjeta"><div class="sub">{pp["competicion"] or "Partido"}</div>'
+                f'<div class="cat">{donde} {pp["rival"]}</div>'
+                f'<div class="sub">{pp["fecha"]:%d/%m/%Y}{" · " + format(pp["hora"], "%H:%M") if pp["hora"] else ""}'
+                f' · {pp["local_visitante"].capitalize()}</div></div>', unsafe_allow_html=True)
+else:
+    st.caption("No hay partidos programados.")
+ultimos = leer(repo.ultimos_resultados, equipo_id)
+if ultimos:
+    st.subheader("Últimos resultados")
+    for u in ultimos:
+        letra = "G" if u["goles_favor"] > u["goles_contra"] else "E" if u["goles_favor"] == u["goles_contra"] else "P"
+        clase = {"G": "p-ok", "E": "p-warn", "P": "p-bad"}[letra]
+        marcador = (f'{u["goles_favor"]} – {u["goles_contra"]}' if u["local_visitante"] != "visitante"
+                    else f'{u["goles_contra"]} – {u["goles_favor"]}')
+        st.markdown(f'<div class="tarjeta"><span class="pill {clase}">{letra}</span> <b>{u["rival"]}</b> '
+                    f'<span style="float:right;font-family:Barlow Condensed;font-size:22px;font-weight:800">{marcador}</span>'
+                    f'<div class="sub">{u["fecha"]:%d/%m/%Y} · {u["local_visitante"].capitalize()}</div></div>',
+                    unsafe_allow_html=True)
+st.page_link("vistas/partidos.py", label="Ir a Partidos", icon=":material/arrow_forward:")
 
 # ------------------------------------------------------------------ cuerpo técnico
 st.subheader("Cuerpo técnico")

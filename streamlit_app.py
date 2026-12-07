@@ -26,6 +26,7 @@ secciones = {
     "": [st.Page("vistas/inicio.py", title="Club", icon=":material/home:", default=True),
          st.Page("vistas/jugadores.py", title="Plantilla", icon=":material/groups:"),
          st.Page("vistas/sesiones.py", title="Sesiones", icon=":material/calendar_month:"),
+         st.Page("vistas/partidos.py", title="Partidos", icon=":material/sports_soccer:"),
          st.Page("vistas/asistencia.py", title="Asistencia", icon=":material/bar_chart:")],
 }
 if yo.rol == "presidente":

@@ -110,3 +110,47 @@ def cambiar_disponibilidad(conn, jugador_id: int, equipo_id: int, disponibilidad
     """Solo cambia jugadores del equipo indicado (refuerza el permiso del entrenador)."""
     return conn.execute(text(SQL["cambiar_disponibilidad"]), dict(
         jugador_id=jugador_id, equipo_id=equipo_id, disponibilidad=disponibilidad)).scalar_one_or_none() is not None
+
+
+# ---------------------------------------------------------------- partidos
+def listar_partidos(conn, equipo_id):        return _filas(conn, "partidos", equipo_id=equipo_id)
+def hoja_partido(conn, partido_id):          return _filas(conn, "hoja_partido", partido_id=partido_id)
+def estadisticas_temporada(conn, equipo_id): return _filas(conn, "estadisticas_temporada", equipo_id=equipo_id)
+def balance_partidos(conn, equipo_id):       return _filas(conn, "balance_partidos", equipo_id=equipo_id)[0]
+def ultimos_resultados(conn, equipo_id):     return _filas(conn, "ultimos_resultados", equipo_id=equipo_id)
+def ficha_partidos(conn, jugador_id):        return _filas(conn, "ficha_partidos", jugador_id=jugador_id)[0]
+
+
+def proximo_partido(conn, equipo_id, hoy):
+    filas = _filas(conn, "proximo_partido", equipo_id=equipo_id, hoy=hoy)
+    return filas[0] if filas else None
+
+
+def crear_partido(conn, equipo_id, fecha, hora, rival, competicion, local_visitante) -> int | None:
+    """Devuelve el id, o None si ya había un partido de ese equipo, ese día y contra ese rival."""
+    return conn.execute(text(SQL["crear_partido"]), dict(
+        equipo_id=equipo_id, fecha=fecha, hora=hora, rival=rival, competicion=competicion,
+        local_visitante=local_visitante)).scalar_one_or_none()
+
+
+def guardar_hoja(conn, partido_id: int, equipo_id: int, goles_favor, goles_contra, filas: list[dict]) -> int:
+    """Guarda resultado y estadísticas en la misma transacción. Devuelve cuántos jugaron.
+
+    `filas` debe venir de club.partidos.validar_hoja (sin errores).
+    """
+    if conn.execute(text(SQL["guardar_resultado"]), dict(
+            partido_id=partido_id, equipo_id=equipo_id,
+            goles_favor=goles_favor, goles_contra=goles_contra)).scalar_one_or_none() is None:
+        raise ValueError("El partido no pertenece a este equipo.")
+    jugaron = 0
+    for f in filas:
+        if f["jugo"]:
+            conn.execute(text(SQL["guardar_participacion"]), dict(
+                partido_id=partido_id, **{k: f[k] for k in (
+                    "jugador_id", "goles", "asistencias", "minutos",
+                    "tarjetas_amarillas", "tarjetas_rojas", "faltas")}))
+            jugaron += 1
+        else:
+            conn.execute(text(SQL["quitar_participacion"]),
+                         dict(partido_id=partido_id, jugador_id=f["jugador_id"]))
+    return jugaron

@@ -81,6 +81,19 @@ def main(dsn):
     comprobar(len(filas(dsn, "usuarios")) == 4, "lista de usuarios")
     comprobar(filas(dsn, "ficha_asistencia", jugador_id=jug[0]["jugador_id"])[0]["presentes"] == 2, "ficha del jugador")
 
+    # Fase 3: partidos
+    par = filas(dsn, "partidos", equipo_id=juv)
+    comprobar(len(par) == 1 and par[0]["resultado"] == "G" and par[0]["jugadores"] == 2, "lista de partidos")
+    hoja = filas(dsn, "hoja_partido", partido_id=par[0]["id"])
+    comprobar(len(hoja) == 3 and sum(h["jugo"] for h in hoja) == 2, "hoja del partido con todos los jugadores")
+    est = filas(dsn, "estadisticas_temporada", equipo_id=juv)
+    comprobar(sum(e["goles"] for e in est) == 4 and est[0]["goles"] == 2, "estadísticas de la temporada")
+    bal = filas(dsn, "balance_partidos", equipo_id=juv)[0]
+    comprobar((bal["ganados"], bal["goles_favor"], bal["goles_contra"]) == (1, 4, 2), "balance G/E/P")
+    comprobar(len(filas(dsn, "ultimos_resultados", equipo_id=juv)) == 1, "últimos resultados")
+    comprobar(filas(dsn, "proximo_partido", equipo_id=juv, hoy="2026-12-01") == [], "sin próximo partido")
+    comprobar(filas(dsn, "ficha_partidos", jugador_id=jug[0]["jugador_id"])[0]["goles"] == 2, "goles en la ficha")
+
     # Escrituras dentro de una transacción que se deshace
     s_nueva = dict(equipo_id=juv, tecnico_id=tec[0]["id"], espacio_id=None, fecha="2026-12-10",
                    hora="18:00", duracion_min=90, observaciones=None)
@@ -102,6 +115,22 @@ def main(dsn):
         INSERT INTO r SELECT 'disp_mismo_equipo', count(*) FROM u;
       WITH u AS ({sustituir(SQL['cambiar_disponibilidad'], dict(jugador_id=j1, equipo_id=juv + 1, disponibilidad='baja'))})
         INSERT INTO r SELECT 'disp_otro_equipo', count(*) FROM u;
+      WITH n AS ({sustituir(SQL['crear_partido'], dict(equipo_id=juv, fecha='2026-12-20', hora='12:00',
+                 rival='Otro (ficticio)', competicion=None, local_visitante='visitante'))})
+        INSERT INTO r SELECT 'partido_creado', count(*) FROM n;
+      WITH n AS ({sustituir(SQL['crear_partido'], dict(equipo_id=juv, fecha='2026-12-20', hora='12:00',
+                 rival='Otro (ficticio)', competicion=None, local_visitante='visitante'))})
+        INSERT INTO r SELECT 'partido_repetido', count(*) FROM n;
+      {sustituir(SQL['guardar_participacion'], dict(partido_id=par[0]['id'], jugador_id=j1, goles=0, asistencias=0,
+                 minutos=10, tarjetas_amarillas=1, tarjetas_rojas=0, faltas=2))};
+      {sustituir(SQL['guardar_participacion'], dict(partido_id=par[0]['id'], jugador_id=j1, goles=0, asistencias=0,
+                 minutos=12, tarjetas_amarillas=1, tarjetas_rojas=0, faltas=2))};
+      INSERT INTO r SELECT 'participacion_j1', count(*)::text || ':' || max(minutos)
+        FROM club.participaciones WHERE partido_id={par[0]['id']} AND jugador_id={j1};
+      {sustituir(SQL['quitar_participacion'], dict(partido_id=par[0]['id'], jugador_id=j1))};
+      INSERT INTO r SELECT 'tras_quitar', count(*) FROM club.participaciones WHERE partido_id={par[0]['id']};
+      WITH u AS ({sustituir(SQL['guardar_resultado'], dict(partido_id=par[0]['id'], equipo_id=juv + 1,
+                 goles_favor=9, goles_contra=0))}) INSERT INTO r SELECT 'resultado_otro_equipo', count(*) FROM u;
       SELECT json_agg(r) FROM r;
       ROLLBACK;"""
     r = subprocess.run(["psql", dsn, "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1"], input=script,
@@ -116,6 +145,11 @@ def main(dsn):
     comprobar(pasos["jugador_creado"] == "1", "crear jugador")
     comprobar(pasos["disp_mismo_equipo"] == "1", "cambiar disponibilidad en su equipo")
     comprobar(pasos["disp_otro_equipo"] == "0", "no cambia jugadores de otro equipo")
+    comprobar(pasos["partido_creado"] == "1", "crear partido")
+    comprobar(pasos["partido_repetido"] == "0", "crear el mismo partido otra vez no duplica")
+    comprobar(pasos["participacion_j1"] == "1:12", "guardar estadísticas dos veces actualiza sin duplicar")
+    comprobar(pasos["tras_quitar"] == "2", "desmarcar «Jugó» quita solo a ese jugador")
+    comprobar(pasos["resultado_otro_equipo"] == "0", "no cambia el resultado de otro equipo")
     comprobar(len(filas(dsn, "sesiones", equipo_id=juv)) == 2, "todo deshecho al final (base intacta)")
     print(f"\n{ok} comprobaciones superadas")
 

@@ -134,4 +134,78 @@ SQL = {
     "ficha_asistencia": """
         SELECT sesiones_registradas, presentes, porcentaje_asistencia
         FROM club.v_asistencia_jugador WHERE jugador_id = :jugador_id""",
+    # ---------------------------------------------------------------- fase 3: partidos
+    "partidos": """
+        SELECT p.id, p.fecha, p.hora, p.rival, p.competicion, p.local_visitante,
+               p.goles_favor, p.goles_contra,
+               CASE WHEN p.goles_favor IS NULL THEN NULL
+                    WHEN p.goles_favor > p.goles_contra THEN 'G'
+                    WHEN p.goles_favor = p.goles_contra THEN 'E' ELSE 'P' END AS resultado,
+               (SELECT count(*) FROM club.participaciones x WHERE x.partido_id = p.id) AS jugadores
+        FROM club.partidos p WHERE p.equipo_id = :equipo_id
+        ORDER BY p.fecha DESC, p.hora DESC NULLS LAST""",
+    "crear_partido": """
+        INSERT INTO club.partidos (equipo_id, fecha, hora, rival, competicion, local_visitante)
+        VALUES (:equipo_id, :fecha, :hora, :rival, :competicion, :local_visitante)
+        ON CONFLICT (equipo_id, fecha, rival) DO NOTHING
+        RETURNING id""",
+    "guardar_resultado": """
+        UPDATE club.partidos SET goles_favor = :goles_favor, goles_contra = :goles_contra
+        WHERE id = :partido_id AND equipo_id = :equipo_id RETURNING id""",
+    # Hoja del partido: todos los jugadores del equipo, con lo ya apuntado
+    "hoja_partido": """
+        SELECT j.id AS jugador_id, j.dorsal,
+               j.nombre || coalesce(' ' || j.apellidos, '') AS jugador,
+               (x.partido_id IS NOT NULL) AS jugo,
+               coalesce(x.goles, 0) AS goles, coalesce(x.asistencias, 0) AS asistencias, x.minutos,
+               coalesce(x.tarjetas_amarillas, 0) AS tarjetas_amarillas,
+               coalesce(x.tarjetas_rojas, 0) AS tarjetas_rojas, coalesce(x.faltas, 0) AS faltas
+        FROM club.partidos p
+        JOIN club.jugadores j ON j.equipo_id = p.equipo_id
+        LEFT JOIN club.participaciones x ON x.partido_id = p.id AND x.jugador_id = j.id
+        WHERE p.id = :partido_id
+        ORDER BY j.dorsal NULLS LAST, j.apellidos, j.nombre""",
+    "guardar_participacion": """
+        INSERT INTO club.participaciones (partido_id, jugador_id, goles, asistencias, minutos,
+                                          tarjetas_amarillas, tarjetas_rojas, faltas)
+        VALUES (:partido_id, :jugador_id, :goles, :asistencias, :minutos,
+                :tarjetas_amarillas, :tarjetas_rojas, :faltas)
+        ON CONFLICT (partido_id, jugador_id) DO UPDATE SET
+            goles = EXCLUDED.goles, asistencias = EXCLUDED.asistencias, minutos = EXCLUDED.minutos,
+            tarjetas_amarillas = EXCLUDED.tarjetas_amarillas,
+            tarjetas_rojas = EXCLUDED.tarjetas_rojas, faltas = EXCLUDED.faltas""",
+    # Desmarcar «Jugó» quita a ese jugador de la hoja de ESE partido
+    "quitar_participacion": """
+        DELETE FROM club.participaciones WHERE partido_id = :partido_id AND jugador_id = :jugador_id""",
+    "estadisticas_temporada": """
+        SELECT j.id AS jugador_id, j.dorsal,
+               j.nombre || coalesce(' ' || j.apellidos, '') AS jugador,
+               count(x.partido_id) AS partidos,
+               coalesce(sum(x.goles), 0) AS goles, coalesce(sum(x.asistencias), 0) AS asistencias,
+               coalesce(sum(x.minutos), 0) AS minutos,
+               coalesce(sum(x.tarjetas_amarillas), 0) AS amarillas,
+               coalesce(sum(x.tarjetas_rojas), 0) AS rojas, coalesce(sum(x.faltas), 0) AS faltas
+        FROM club.jugadores j
+        LEFT JOIN club.participaciones x ON x.jugador_id = j.id
+        WHERE j.equipo_id = :equipo_id
+        GROUP BY j.id, j.dorsal, j.nombre, j.apellidos
+        ORDER BY goles DESC, asistencias DESC, j.dorsal NULLS LAST""",
+    "balance_partidos": """
+        SELECT count(*) FILTER (WHERE goles_favor > goles_contra) AS ganados,
+               count(*) FILTER (WHERE goles_favor = goles_contra) AS empatados,
+               count(*) FILTER (WHERE goles_favor < goles_contra) AS perdidos,
+               coalesce(sum(goles_favor), 0) AS goles_favor, coalesce(sum(goles_contra), 0) AS goles_contra
+        FROM club.partidos WHERE equipo_id = :equipo_id AND goles_favor IS NOT NULL""",
+    "proximo_partido": """
+        SELECT id, fecha, hora, rival, competicion, local_visitante FROM club.partidos
+        WHERE equipo_id = :equipo_id AND goles_favor IS NULL AND fecha >= :hoy
+        ORDER BY fecha, hora NULLS LAST LIMIT 1""",
+    "ultimos_resultados": """
+        SELECT fecha, rival, local_visitante, goles_favor, goles_contra FROM club.partidos
+        WHERE equipo_id = :equipo_id AND goles_favor IS NOT NULL
+        ORDER BY fecha DESC LIMIT 3""",
+    "ficha_partidos": """
+        SELECT count(*) AS partidos, coalesce(sum(goles), 0) AS goles,
+               coalesce(sum(asistencias), 0) AS asistencias, coalesce(sum(minutos), 0) AS minutos
+        FROM club.participaciones WHERE jugador_id = :jugador_id""",
 }

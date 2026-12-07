@@ -19,6 +19,8 @@ asistencia, tareas, ejercicios y partidos de un club de fútbol sala.
 | `club/consultas.py` | Todo el SQL, parametrizado. |
 | `club/repositorio.py` | Lecturas y escrituras (transacciones) con SQLAlchemy. |
 | `club/importacion.py` | Lectura y validación de Excel/CSV de jugadores. |
+| `club/partidos.py` | Reglas de la hoja de partido (resultado y estadísticas). |
+| `club/permisos.py` | Cargos y permisos. |
 | `club/dominio.py` | Valores permitidos y reglas compartidas. |
 | `club/db.py`, `club/config.py` | Conexión y secretos. |
 | `tests/` | Pruebas: importación (pytest), consultas y restricciones (PostgreSQL de pruebas). |
@@ -57,7 +59,7 @@ comprueban en el servidor antes de cada escritura (`club/permisos.py`):
 | Invitado | Solo consultar (sin datos personales) |
 | Jugador | Consultar y ver su ficha |
 | Directivo | Disponibilidad de jugadores y resumen del club |
-| Entrenador | Sesiones, asistencia, jugadores y disponibilidad **de su equipo** |
+| Entrenador | Sesiones, asistencia, jugadores, disponibilidad y partidos **de su equipo** |
 | Presidente | Todo, incluida la configuración y los usuarios |
 
 ⚠️ Entrar solo con el DNI no es seguro para datos reales: se usa porque es un trabajo de
@@ -69,6 +71,6 @@ clase con datos ficticios y la app está publicada como **privada** en Streamlit
 - [x] Versión 1 de la app: importar jugadores, sesiones, pasar lista, ver asistencia
       (lógica y SQL probados; pantallas pendientes de verificar en Streamlit Cloud).
 - [x] Fase 2: acceso por DNI con 5 cargos, permisos en servidor y aspecto del prototipo.
-- [ ] Fase 3: partidos y estadísticas (modelo E-R).
+- [x] Fase 3: partidos y estadísticas por jugador (modelo E-R), con balance y estadísticas de temporada.
 - [ ] Fase 4: plan de sesión con tareas y ejercicios (con imagen en Storage).
 - [x] Despliegue en Streamlit Community Cloud (app privada, conectada a Supabase por Session pooler).

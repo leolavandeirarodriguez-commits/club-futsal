@@ -3,7 +3,7 @@
 - invitado:   solo consulta.
 - jugador:    consulta + su propia ficha.
 - directivo:  disponibilidad de jugadores + resumen de todo el club.
-- entrenador: sesiones, asistencia, jugadores y disponibilidad de SU equipo.
+- entrenador: sesiones, asistencia, jugadores, disponibilidad y partidos de SU equipo.
 - presidente: todo, incluida la configuración (equipos, espacios, técnicos, usuarios).
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 ROLES = {
     "invitado":   {"nombre": "Invitado",   "desc": "Ver las pantallas sin poder modificar nada."},
-    "entrenador": {"nombre": "Entrenador", "desc": "Crea sesiones, pasa lista y gestiona los jugadores de su equipo."},
+    "entrenador": {"nombre": "Entrenador", "desc": "Crea sesiones, pasa lista y apunta partidos y estadísticas de su equipo."},
     "directivo":  {"nombre": "Directivo",  "desc": "Ve el resumen del club y cambia la disponibilidad de los jugadores."},
     "presidente": {"nombre": "Presidente", "desc": "Acceso completo a todo el club."},
     "jugador":    {"nombre": "Jugador",    "desc": "Consulta tu ficha, tu asistencia y tus entrenos."},
@@ -22,14 +22,16 @@ PERMISOS = {
     "invitado":   set(),
     "jugador":    {"perfil"},
     "directivo":  {"disponibilidad", "resumen"},
-    "entrenador": {"sesiones", "asistencia", "jugadores", "disponibilidad"},
-    "presidente": {"sesiones", "asistencia", "jugadores", "disponibilidad", "resumen", "configuracion"},
+    "entrenador": {"sesiones", "asistencia", "jugadores", "disponibilidad", "partidos"},
+    "presidente": {"sesiones", "asistencia", "jugadores", "disponibilidad", "partidos", "resumen",
+                   "configuracion"},
 }
 
 TEXTO_PERMISO = {
     "sesiones": "crear sesiones", "asistencia": "pasar lista", "jugadores": "añadir o importar jugadores",
     "disponibilidad": "cambiar la disponibilidad", "resumen": "ver el resumen del club",
     "configuracion": "cambiar la configuración", "perfil": "ver tu ficha",
+    "partidos": "registrar partidos y estadísticas",
 }
 
 

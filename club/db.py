@@ -20,6 +20,8 @@ MENSAJES_RESTRICCION = {
     "espacios_nombre_key": "Ya existe un espacio con ese nombre.",
     "asistencias_jugador_id_fkey": "No se puede borrar: el jugador tiene asistencias registradas.",
     "usuarios_app_dni_key": "Ya existe un usuario con ese DNI.",
+    "participaciones_minutos_check": "Los minutos deben estar entre 0 y 60.",
+    "partidos_rival_check": "Escribe el nombre del rival.",
 }
 
 
