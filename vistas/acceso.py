@@ -10,6 +10,9 @@ from vistas.comun import leer
 
 MAX_INTENTOS, ESPERA_S = 5, 60
 
+# En la pantalla de acceso no hay menú: se oculta la barra lateral (también tras cerrar sesión)
+st.markdown('<style>[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], '
+            '[data-testid="stExpandSidebarButton"] { display: none !important; }</style>', unsafe_allow_html=True)
 st.markdown('<div class="acceso-cabecera"><span class="logo">⚽</span>'
             '<h1>Gestión del club de Fútbol Sala</h1>'
             '<p>Equipos, plantillas y sesiones en un solo sitio.</p></div>', unsafe_allow_html=True)
