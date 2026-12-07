@@ -59,4 +59,4 @@ Streamlit Community Cloud y solo entran las cuentas invitadas. Los roles *consul
 - [x] Versión 1 de la app: importar jugadores, sesiones, pasar lista, ver asistencia
       (lógica y SQL probados; pantallas pendientes de verificar en Streamlit Cloud).
 - [ ] Inicio de sesión con roles *consulta* y *edición*.
-- [ ] Despliegue en Streamlit Community Cloud.
+- [x] Despliegue en Streamlit Community Cloud (app privada, conectada a Supabase por Session pooler).
