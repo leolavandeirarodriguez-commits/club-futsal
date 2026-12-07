@@ -168,7 +168,7 @@ CREATE TABLE participaciones (
 -- su historial anterior se conserva.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION comprobar_mismo_equipo() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE eq_evento bigint; eq_jugador bigint;
 BEGIN
   IF TG_TABLE_NAME = 'asistencias' THEN
@@ -203,7 +203,7 @@ CREATE INDEX ON jugadores (lower(apellidos), lower(nombre));
 -- ---------------------------------------------------------------------
 -- Vista: resumen de asistencia por jugador y equipo
 -- ---------------------------------------------------------------------
-CREATE VIEW v_asistencia_jugador AS
+CREATE VIEW v_asistencia_jugador WITH (security_invoker = true) AS
 SELECT  j.equipo_id,
         j.id   AS jugador_id,
         j.dorsal,
@@ -214,7 +214,6 @@ SELECT  j.equipo_id,
               / nullif(count(a.sesion_id), 0), 1)                 AS porcentaje_asistencia
 FROM jugadores j
 LEFT JOIN asistencias a ON a.jugador_id = j.id
-LEFT JOIN sesiones s    ON s.id = a.sesion_id AND s.equipo_id = j.equipo_id
 GROUP BY j.equipo_id, j.id, j.dorsal, j.nombre, j.apellidos;
 
 -- Seguridad en Supabase: RLS activado sin políticas = nadie accede por la
@@ -225,4 +224,14 @@ BEGIN
   FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'club' LOOP
     EXECUTE format('ALTER TABLE club.%I ENABLE ROW LEVEL SECURITY', t);
   END LOOP;
+END $$;
+
+-- Las funciones de la API pública (anon / authenticated) no pueden entrar
+-- en el esquema "club" aunque alguien lo exponga por error.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON SCHEMA club FROM anon, authenticated;
+    REVOKE ALL ON ALL TABLES IN SCHEMA club FROM anon, authenticated;
+  END IF;
 END $$;
