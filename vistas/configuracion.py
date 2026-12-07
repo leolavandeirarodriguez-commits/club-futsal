@@ -67,7 +67,7 @@ with pestana_tecnicos:
         defecto = st.session_state.get("equipo_actual")
         ids = list(etiquetas)
         equipo_id = st.selectbox("Equipo", ids, index=ids.index(defecto) if defecto in ids else 0,
-                                 format_func=etiquetas.get)
+                                 format_func=etiquetas.get, key="tecnicos_equipo")
         tecnicos = leer(repo.listar_tecnicos, equipo_id)
         if tecnicos:
             st.dataframe(pd.DataFrame(tecnicos)[["nombre_completo", "cargo"]], hide_index=True,
@@ -97,27 +97,28 @@ with pestana_usuarios:
     usuarios = leer(repo.listar_usuarios)
     if usuarios:
         df = pd.DataFrame(usuarios)
-        df["vinculado_a"] = df["tecnico"].fillna(df["jugador"])
+        df["vinculado_a"] = df["tecnico"].fillna(df["jugador"]).fillna("—")
         df["rol"] = df["rol"].map(lambda r: ROLES[r]["nombre"])
         st.dataframe(df[["nombre", "rol", "dni", "vinculado_a", "activo"]], hide_index=True, width="stretch",
                      column_config={"nombre": "Nombre", "rol": "Cargo", "dni": "DNI",
                                     "vinculado_a": "Técnico / jugador", "activo": "Activo"})
     equipos = leer(repo.listar_equipos)
     cargos = [k for k in ROLES if k != "invitado"]
-    rol = st.selectbox("Cargo del nuevo usuario", cargos, format_func=lambda k: ROLES[k]["nombre"])
+    rol = st.selectbox("Cargo del nuevo usuario", cargos, format_func=lambda k: ROLES[k]["nombre"],
+                       key="usuario_rol")
     tecnico_id = jugador_id = None
     if rol in ("entrenador", "jugador") and equipos:
         etiquetas = {e["id"]: e["etiqueta"] for e in equipos}
-        eq = st.selectbox("Equipo", list(etiquetas), format_func=etiquetas.get)
+        eq = st.selectbox("Equipo", list(etiquetas), format_func=etiquetas.get, key="usuario_equipo")
         if rol == "entrenador":
             opciones = {t["id"]: t["nombre_completo"] for t in leer(repo.listar_tecnicos, eq)}
             tecnico_id = st.selectbox("Técnico", list(opciones), format_func=opciones.get,
-                                      index=None, placeholder="Elige el técnico")
+                                      index=None, placeholder="Elige el técnico", key="usuario_tecnico")
         else:
             opciones = {j["id"]: f'{j["nombre"]} {j["apellidos"] or ""}'.strip()
                         for j in leer(repo.listar_jugadores, eq)}
             jugador_id = st.selectbox("Jugador", list(opciones), format_func=opciones.get,
-                                      index=None, placeholder="Elige el jugador")
+                                      index=None, placeholder="Elige el jugador", key="usuario_jugador")
         nombre_defecto = (opciones.get(tecnico_id or jugador_id) or "")
     else:
         nombre_defecto = ""
