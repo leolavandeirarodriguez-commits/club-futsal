@@ -8,7 +8,8 @@ from club.dominio import TIPOS_ASISTENCIA
 from vistas.comun import aviso_pendiente, escribir, leer, selector_equipo
 
 equipo_id, equipo = selector_equipo()
-st.title(f"Sesiones y asistencia · {equipo}")
+st.title("Sesiones y asistencia")
+st.caption(f"Equipo: {equipo}")
 aviso_pendiente()
 
 sesiones = leer(repo.listar_sesiones, equipo_id)
@@ -56,12 +57,14 @@ with pestana_lista:
 
             editado = st.data_editor(
                 df, hide_index=True, width="stretch", key=f"editor_{sesion_id}",
-                column_order=["dorsal", "jugador", "disponibilidad", "tipo"],
+                column_order=["dorsal", "jugador", "tipo", "disponibilidad"],
                 disabled=["dorsal", "jugador", "disponibilidad"],
                 column_config={
-                    "dorsal": "Dorsal", "jugador": "Jugador", "disponibilidad": "Disponibilidad",
+                    "dorsal": st.column_config.NumberColumn("Nº", width="small"),
+                    "jugador": st.column_config.TextColumn("Jugador", width="medium"),
                     "tipo": st.column_config.SelectboxColumn("Asistencia", options=TIPOS_ASISTENCIA,
-                                                             required=True),
+                                                             required=True, width="medium"),
+                    "disponibilidad": "Disponibilidad",
                 })
 
             if st.button("Guardar asistencia", type="primary"):

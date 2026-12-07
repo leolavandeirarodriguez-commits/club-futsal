@@ -8,7 +8,8 @@ from club.importacion import (FilaImportada, clasificar, leer_archivo, normaliza
 from vistas.comun import aviso_pendiente, escribir, leer, selector_equipo
 
 equipo_id, equipo = selector_equipo()
-st.title(f"Jugadores · {equipo}")
+st.title("Jugadores")
+st.caption(f"Equipo: {equipo}")
 aviso_pendiente()
 
 pestana_lista, pestana_importar, pestana_uno = st.tabs(["Plantilla", "Importar desde Excel", "Añadir uno"])

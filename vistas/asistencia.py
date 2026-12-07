@@ -5,7 +5,8 @@ from club import repositorio as repo
 from vistas.comun import leer, selector_equipo
 
 equipo_id, equipo = selector_equipo()
-st.title(f"Informe de asistencia · {equipo}")
+st.title("Informe de asistencia")
+st.caption(f"Equipo: {equipo}")
 
 resumen = pd.DataFrame(leer(repo.resumen_asistencia, equipo_id))
 if resumen.empty or resumen["sesiones_registradas"].sum() == 0:
@@ -31,8 +32,10 @@ st.dataframe(
 st.subheader("Por sesión")
 por_sesion = pd.DataFrame(leer(repo.asistencia_por_sesion, equipo_id))
 if not por_sesion.empty:
-    por_sesion["Sesión"] = pd.to_datetime(por_sesion["fecha"].astype(str) + " " + por_sesion["hora"].astype(str))
-    st.bar_chart(por_sesion.set_index("Sesión")[["presentes"]].rename(columns={"presentes": "Presentes"}))
+    por_sesion["Sesión"] = [f"{f:%d/%m} {h:%H:%M}" for f, h in zip(por_sesion["fecha"], por_sesion["hora"])]
+    por_sesion["Ausentes"] = por_sesion["registrados"] - por_sesion["presentes"]
+    st.bar_chart(por_sesion.rename(columns={"presentes": "Presentes"}), x="Sesión",
+                 y=["Presentes", "Ausentes"], color=["#2e7d32", "#c62828"])
 
 st.download_button("Descargar informe (CSV)",
                    resumen.drop(columns=["jugador_id"]).to_csv(index=False, sep=";").encode("utf-8-sig"),
