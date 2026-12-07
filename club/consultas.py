@@ -86,4 +86,52 @@ SQL = {
                (SELECT count(*) FROM club.jugadores) AS jugadores,
                (SELECT count(*) FROM club.sesiones)  AS sesiones,
                (SELECT count(*) FROM club.asistencias) AS asistencias""",
+    # ---------------------------------------------------------------- fase 2
+    # Acceso: el cargo elegido debe coincidir con el del DNI
+    "acceso": """
+        SELECT u.rol, u.nombre, u.activo, u.jugador_id,
+               coalesce(t.equipo_id, j.equipo_id) AS equipo_id
+        FROM club.usuarios_app u
+        LEFT JOIN club.tecnicos t ON t.id = u.tecnico_id
+        LEFT JOIN club.jugadores j ON j.id = u.jugador_id
+        WHERE u.dni = :dni AND u.rol = :rol""",
+    "usuarios": """
+        SELECT u.id, u.dni, u.nombre, u.rol, u.activo,
+               t.nombre || coalesce(' ' || t.apellidos, '') AS tecnico,
+               j.nombre || coalesce(' ' || j.apellidos, '') AS jugador
+        FROM club.usuarios_app u
+        LEFT JOIN club.tecnicos t ON t.id = u.tecnico_id
+        LEFT JOIN club.jugadores j ON j.id = u.jugador_id
+        ORDER BY u.rol, u.nombre""",
+    "crear_usuario": """
+        INSERT INTO club.usuarios_app (dni, nombre, rol, tecnico_id, jugador_id)
+        VALUES (:dni, :nombre, :rol, :tecnico_id, :jugador_id) RETURNING id""",
+    "cambiar_disponibilidad": """
+        UPDATE club.jugadores SET disponibilidad = :disponibilidad
+        WHERE id = :jugador_id AND equipo_id = :equipo_id RETURNING id""",
+    "equipos_resumen": """
+        SELECT e.id, e.categoria, e.temporada, e.nombre,
+               coalesce(e.nombre, e.categoria) || ' · ' || e.temporada AS etiqueta,
+               (SELECT count(*) FROM club.jugadores j WHERE j.equipo_id = e.id) AS jugadores,
+               (SELECT count(*) FROM club.jugadores j WHERE j.equipo_id = e.id
+                  AND j.disponibilidad = 'disponible') AS disponibles,
+               (SELECT count(*) FROM club.tecnicos t WHERE t.equipo_id = e.id) AS tecnicos
+        FROM club.equipos e ORDER BY e.temporada DESC, e.categoria, e.nombre""",
+    "proxima_sesion": """
+        SELECT s.id, s.fecha, s.hora, s.duracion_min, e.nombre AS espacio,
+               (SELECT count(*) FROM club.tareas ta WHERE ta.sesion_id = s.id) AS tareas
+        FROM club.sesiones s LEFT JOIN club.espacios e ON e.id = s.espacio_id
+        WHERE s.equipo_id = :equipo_id AND s.fecha >= :hoy
+        ORDER BY s.fecha, s.hora LIMIT 1""",
+    "resumen_club": """
+        SELECT (SELECT count(*) FROM club.equipos)   AS equipos,
+               (SELECT count(*) FROM club.jugadores) AS jugadores,
+               (SELECT count(*) FROM club.tecnicos)  AS tecnicos,
+               (SELECT count(*) FROM club.jugadores WHERE disponibilidad <> 'disponible') AS bajas,
+               (SELECT count(*) FROM club.sesiones WHERE fecha BETWEEN :desde AND :hasta) AS sesiones_semana,
+               (SELECT round(100.0 * count(*) FILTER (WHERE tipo IN ('asiste','retraso'))
+                       / nullif(count(*), 0), 0) FROM club.asistencias) AS asistencia_media""",
+    "ficha_asistencia": """
+        SELECT sesiones_registradas, presentes, porcentaje_asistencia
+        FROM club.v_asistencia_jugador WHERE jugador_id = :jugador_id""",
 }

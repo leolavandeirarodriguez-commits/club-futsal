@@ -47,16 +47,28 @@ python tests/db/probar_consultas.py "$BASE_PRUEBAS"                 # consultas
 psql "$BASE_PRUEBAS" -f tests/db/test_restricciones.sql             # 10 errores esperados
 ```
 
-## Acceso
+## Acceso y cargos (como el prototipo)
 
-La versión 1 no tiene inicio de sesión propio: la app se publica como **privada** en
-Streamlit Community Cloud y solo entran las cuentas invitadas. Los roles *consulta* y
-*edición* llegan en la siguiente fase.
+Se entra eligiendo cargo y escribiendo el DNI, o como invitado. Los permisos se
+comprueban en el servidor antes de cada escritura (`club/permisos.py`):
+
+| Cargo | Puede |
+|---|---|
+| Invitado | Solo consultar (sin datos personales) |
+| Jugador | Consultar y ver su ficha |
+| Directivo | Disponibilidad de jugadores y resumen del club |
+| Entrenador | Sesiones, asistencia, jugadores y disponibilidad **de su equipo** |
+| Presidente | Todo, incluida la configuración y los usuarios |
+
+⚠️ Entrar solo con el DNI no es seguro para datos reales: se usa porque es un trabajo de
+clase con datos ficticios y la app está publicada como **privada** en Streamlit.
 
 ## Estado
 
 - [x] Base de datos creada en Supabase (migración `001_esquema_inicial`) y probada.
 - [x] Versión 1 de la app: importar jugadores, sesiones, pasar lista, ver asistencia
       (lógica y SQL probados; pantallas pendientes de verificar en Streamlit Cloud).
-- [ ] Inicio de sesión con roles *consulta* y *edición*.
+- [x] Fase 2: acceso por DNI con 5 cargos, permisos en servidor y aspecto del prototipo.
+- [ ] Fase 3: partidos y estadísticas (modelo E-R).
+- [ ] Fase 4: plan de sesión con tareas y ejercicios (con imagen en Storage).
 - [x] Despliegue en Streamlit Community Cloud (app privada, conectada a Supabase por Session pooler).

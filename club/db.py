@@ -19,6 +19,7 @@ MENSAJES_RESTRICCION = {
     "equipos_categoria_temporada_nombre_key": "Ya existe un equipo con esa categoría, temporada y nombre.",
     "espacios_nombre_key": "Ya existe un espacio con ese nombre.",
     "asistencias_jugador_id_fkey": "No se puede borrar: el jugador tiene asistencias registradas.",
+    "usuarios_app_dni_key": "Ya existe un usuario con ese DNI.",
 }
 
 

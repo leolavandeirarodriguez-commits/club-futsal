@@ -44,3 +44,10 @@ INSERT INTO partidos (equipo_id, fecha, hora, rival, competicion, local_visitant
 INSERT INTO participaciones (partido_id, jugador_id, goles, asistencias, minutos) VALUES
   (1, 2, 2, 1, 30),
   (1, 3, 2, 0, 35);
+
+-- Usuarios de demostración (DNI ficticios con letra válida)
+INSERT INTO usuarios_app (dni, nombre, rol, tecnico_id, jugador_id) VALUES
+  ('76290154M', 'Presidencia (ficticio)', 'presidente', NULL, NULL),
+  ('53418209L', 'Directiva (ficticio)',   'directivo',  NULL, NULL),
+  ('32145876H', 'Ana (ficticio) Pérez Prueba', 'entrenador', 1, NULL),
+  ('45126378X', 'Jugador2 (ficticio) Prueba Dos', 'jugador', NULL, 2);

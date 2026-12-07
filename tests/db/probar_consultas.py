@@ -63,6 +63,24 @@ def main(dsn):
     comprobar(filas(dsn, "contadores")[0]["jugadores"] == 4, "contadores")
     comprobar(len(filas(dsn, "jugadores_para_comparar")) == 4, "jugadores para comparar (todos los equipos)")
 
+    # Fase 2: acceso por DNI y cargo
+    pres = filas(dsn, "acceso", dni="76290154M", rol="presidente")
+    comprobar(len(pres) == 1 and pres[0]["equipo_id"] is None, "acceso presidente por DNI")
+    comprobar(filas(dsn, "acceso", dni="76290154M", rol="entrenador") == [], "DNI con cargo equivocado no entra")
+    comprobar(filas(dsn, "acceso", dni="99999999R", rol="presidente") == [], "DNI desconocido no entra")
+    ent = filas(dsn, "acceso", dni="32145876H", rol="entrenador")
+    comprobar(ent[0]["equipo_id"] == juv, "el entrenador queda ligado a su equipo")
+    jug = filas(dsn, "acceso", dni="45126378X", rol="jugador")
+    comprobar(jug[0]["jugador_id"] is not None and jug[0]["equipo_id"] == juv, "el jugador queda ligado a su ficha")
+    res = filas(dsn, "equipos_resumen")
+    comprobar(res[0]["jugadores"] + res[1]["jugadores"] == 4, "resumen de equipos")
+    rc = filas(dsn, "resumen_club", desde="2026-11-30", hasta="2026-12-06")[0]
+    comprobar(rc["sesiones_semana"] == 2 and rc["equipos"] == 2, "resumen del club")
+    comprobar(filas(dsn, "proxima_sesion", equipo_id=juv, hoy="2026-12-02")[0]["fecha"] == "2026-12-03",
+              "próxima sesión")
+    comprobar(len(filas(dsn, "usuarios")) == 4, "lista de usuarios")
+    comprobar(filas(dsn, "ficha_asistencia", jugador_id=jug[0]["jugador_id"])[0]["presentes"] == 2, "ficha del jugador")
+
     # Escrituras dentro de una transacción que se deshace
     s_nueva = dict(equipo_id=juv, tecnico_id=tec[0]["id"], espacio_id=None, fecha="2026-12-10",
                    hora="18:00", duracion_min=90, observaciones=None)
@@ -80,6 +98,10 @@ def main(dsn):
                  nombre='Nuevo (ficticio)', apellidos=None, dni=None, fecha_nacimiento=None, altura_cm=None,
                  peso_kg=None, telefono=None, email=None, disponibilidad='disponible'))})
         INSERT INTO r SELECT 'jugador_creado', count(*) FROM n;
+      WITH u AS ({sustituir(SQL['cambiar_disponibilidad'], dict(jugador_id=j1, equipo_id=juv, disponibilidad='lesionado'))})
+        INSERT INTO r SELECT 'disp_mismo_equipo', count(*) FROM u;
+      WITH u AS ({sustituir(SQL['cambiar_disponibilidad'], dict(jugador_id=j1, equipo_id=juv + 1, disponibilidad='baja'))})
+        INSERT INTO r SELECT 'disp_otro_equipo', count(*) FROM u;
       SELECT json_agg(r) FROM r;
       ROLLBACK;"""
     r = subprocess.run(["psql", dsn, "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1"], input=script,
@@ -92,6 +114,8 @@ def main(dsn):
     comprobar(pasos["sesion_repetida"] == "0", "crear la misma sesión otra vez no duplica")
     comprobar(pasos["asistencias_j1"] == "1:lesionado", "guardar asistencia dos veces actualiza sin duplicar")
     comprobar(pasos["jugador_creado"] == "1", "crear jugador")
+    comprobar(pasos["disp_mismo_equipo"] == "1", "cambiar disponibilidad en su equipo")
+    comprobar(pasos["disp_otro_equipo"] == "0", "no cambia jugadores de otro equipo")
     comprobar(len(filas(dsn, "sesiones", equipo_id=juv)) == 2, "todo deshecho al final (base intacta)")
     print(f"\n{ok} comprobaciones superadas")
 

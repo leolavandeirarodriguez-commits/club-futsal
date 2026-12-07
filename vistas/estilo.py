@@ -1,0 +1,44 @@
+"""Estilo visual del prototipo (pista azul, naranja de balón, tipografía Barlow)."""
+import streamlit as st
+
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap');
+html, body, [class*="st-"], .stMarkdown, button, input, textarea { font-family: 'Barlow', system-ui, sans-serif; }
+h1, h2, h3, [data-testid="stMetricValue"] { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif !important;
+  text-transform: uppercase; letter-spacing: .01em; }
+h1 { font-weight: 800 !important; color: #173e85; }
+[data-testid="stMetricValue"] { color: #1c4a9c; font-weight: 700; }
+[data-testid="stSidebar"] { background: #173e85; }
+[data-testid="stSidebar"] * { color: #ffffff; }
+[data-testid="stSidebar"] [data-baseweb="select"] * { color: #0e1a2e; }
+[data-testid="stSidebar"] button { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.3); }
+.cargo { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.12); margin-bottom: 8px; }
+.cargo .punto { display:inline-block; width:12px; height:12px; border-radius:50%; background:#ff6a1a; margin-right:6px; }
+.cargo .punto.invitado { background:#b9cbef; }
+.tarjeta { background:#fff; border:1px solid #dce3ed; border-radius:16px; padding:14px 16px; margin-bottom:10px; }
+.tarjeta.activa { border-color:#1c4a9c; box-shadow:0 4px 14px rgba(14,26,46,.08); }
+.tarjeta .cat { font-family:'Barlow Condensed',sans-serif; font-weight:800; font-size:28px; text-transform:uppercase; line-height:1; }
+.tarjeta .sub { color:#5a6a80; font-size:13px; }
+.tarjeta .nums { display:flex; gap:18px; margin-top:10px; }
+.tarjeta .nums b { display:block; font-family:'Barlow Condensed',sans-serif; font-size:24px; color:#1c4a9c; line-height:1; }
+.tarjeta .nums span { font-size:12px; color:#5a6a80; }
+.tarjeta .dorsal { font-family:'Barlow Condensed',sans-serif; font-weight:800; font-size:40px; color:#ff6a1a; line-height:.9; }
+.pill { display:inline-block; font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px; }
+.p-ok { background:#e1f4e8; color:#1f8f4e; } .p-warn { background:#fdf0d6; color:#b97600; } .p-bad { background:#fbe3e3; color:#cc3b3b; }
+.acceso-cabecera { background:#173e85; color:#fff; border-radius:20px; padding:26px 22px; margin-bottom:16px; }
+.acceso-cabecera h1 { color:#fff; margin:12px 0 4px; font-size:34px; }
+.acceso-cabecera p { color:#b9cbef; margin:0; }
+.acceso-cabecera .logo { display:inline-grid; place-items:center; width:54px; height:54px; border-radius:16px;
+  background:#ff6a1a; font-size:30px; }
+</style>
+"""
+
+
+def aplicar_estilo() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def pill_disponibilidad(valor: str) -> str:
+    clase = {"disponible": "p-ok", "sancionado": "p-warn"}.get(valor, "p-bad")
+    return f'<span class="pill {clase}">{valor.capitalize()}</span>'

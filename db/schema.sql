@@ -163,6 +163,23 @@ CREATE TABLE participaciones (
 );
 
 -- ---------------------------------------------------------------------
+-- USUARIOS DE LA APP (migración 002): acceso por DNI con cargo
+-- ---------------------------------------------------------------------
+CREATE TABLE usuarios_app (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    dni         text NOT NULL UNIQUE CHECK (dni ~ '^[0-9XYZ][0-9]{7}[A-Z]$'),
+    nombre      text NOT NULL CHECK (length(trim(nombre)) > 0),
+    rol         text NOT NULL CHECK (rol IN ('entrenador','directivo','presidente','jugador')),
+    tecnico_id  bigint REFERENCES tecnicos(id) ON DELETE CASCADE,   -- obligatorio si es entrenador
+    jugador_id  bigint REFERENCES jugadores(id) ON DELETE CASCADE,  -- obligatorio si es jugador
+    activo      boolean NOT NULL DEFAULT true,
+    creado_en   timestamptz NOT NULL DEFAULT now(),
+    CHECK ((rol = 'entrenador') = (tecnico_id IS NOT NULL)),
+    CHECK ((rol = 'jugador') = (jugador_id IS NOT NULL))
+);
+
+
+-- ---------------------------------------------------------------------
 -- Regla: asistencia y estadísticas solo de jugadores del mismo equipo.
 -- Se comprueba al registrar; si el jugador cambia después de equipo,
 -- su historial anterior se conserva.

@@ -1,23 +1,80 @@
+"""Pantalla «Club» del prototipo: equipos, mi ficha, resumen del club, próxima sesión y cuerpo técnico."""
+from datetime import date, timedelta
+
 import streamlit as st
 
 from club import repositorio as repo
-from vistas.comun import leer
+from vistas.comun import leer, puede_aqui, selector_equipo, usuario
+from vistas.estilo import pill_disponibilidad
 
-st.title("⚽ Club de Fútbol Sala")
+yo = usuario()
+equipo_id, equipo = selector_equipo()
+hoy = date.today()
 
-datos = leer(repo.contadores)
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Equipos", datos["equipos"])
-c2.metric("Jugadores", datos["jugadores"])
-c3.metric("Sesiones", datos["sesiones"])
-c4.metric("Asistencias registradas", datos["asistencias"])
+st.title("Club Fútbol Sala")
+equipos = leer(repo.equipos_resumen)
+st.caption(f"{len(equipos)} equipos")
 
-st.subheader("Cómo empezar")
-st.markdown(
-    """
-1. **Configuración** → crea el equipo (categoría y temporada), los espacios y los técnicos.
-2. **Jugadores** → importa la plantilla desde Excel (con vista previa) o añade jugadores uno a uno.
-3. **Sesiones y asistencia** → crea la sesión y pasa lista.
-4. **Informe de asistencia** → consulta el porcentaje de cada jugador.
-"""
-)
+# ------------------------------------------------------------------ mi ficha (jugador)
+if puede_aqui("perfil") and yo.jugador_id:
+    st.subheader("Mi ficha")
+    mio = next((j for j in leer(repo.listar_jugadores, yo.equipo_id) if j["id"] == yo.jugador_id), None)
+    if mio:
+        asis = leer(repo.ficha_asistencia, yo.jugador_id) or {}
+        mi_equipo = next(e["etiqueta"] for e in equipos if e["id"] == yo.equipo_id)
+        prox = leer(repo.proxima_sesion, yo.equipo_id, hoy)
+        st.markdown(
+            f'<div class="tarjeta activa"><span class="dorsal">{mio["dorsal"] or "–"}</span> '
+            f'<b>{mio["nombre"]} {mio["apellidos"] or ""}</b> {pill_disponibilidad(mio["disponibilidad"])}'
+            f'<div class="sub">{(mio["posicion"] or "posición desconocida").capitalize()} · {mi_equipo}</div>'
+            f'<div class="nums"><div><b>{asis.get("porcentaje_asistencia") or 0:.0f}%</b><span>asistencia</span></div>'
+            f'<div><b>{asis.get("presentes", 0)}</b><span>entrenos</span></div></div>'
+            + (f'<div class="sub" style="margin-top:8px">Próximo entreno: {prox["fecha"]:%d/%m} a las '
+               f'{prox["hora"]:%H:%M}{" en " + prox["espacio"] if prox["espacio"] else ""}</div>' if prox else "")
+            + "</div>", unsafe_allow_html=True)
+
+# ------------------------------------------------------------------ resumen (directivo/presidente)
+if puede_aqui("resumen"):
+    lunes = hoy - timedelta(days=hoy.weekday())
+    r = leer(repo.resumen_club, lunes, lunes + timedelta(days=6))
+    st.subheader("Resumen del club")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Jugadores", r["jugadores"], help=f"En {r['equipos']} equipos")
+    c2.metric("Sesiones esta semana", r["sesiones_semana"])
+    c3.metric("Asistencia media", f"{r['asistencia_media'] or 0:.0f} %")
+    c4.metric("De baja", r["bajas"], help="Lesionados, enfermos, sancionados o de baja")
+
+# ------------------------------------------------------------------ equipos
+st.subheader("Equipos")
+st.caption("Cambia de equipo en el selector de la barra lateral.")
+columnas = st.columns(min(len(equipos), 4) or 1)
+for i, e in enumerate(equipos):
+    columnas[i % len(columnas)].markdown(
+        f'<div class="tarjeta {"activa" if e["id"] == equipo_id else ""}"><div class="cat">{e["nombre"] or e["categoria"]}</div>'
+        f'<div class="sub">{e["categoria"]} · Temporada {e["temporada"]}</div>'
+        f'<div class="nums"><div><b>{e["jugadores"]}</b><span>jugadores</span></div>'
+        f'<div><b>{e["disponibles"]}</b><span>disponibles</span></div>'
+        f'<div><b>{e["tecnicos"]}</b><span>técnicos</span></div></div></div>', unsafe_allow_html=True)
+
+# ------------------------------------------------------------------ esta semana
+st.subheader(f"Próxima sesión · {equipo}")
+prox = leer(repo.proxima_sesion, equipo_id, hoy)
+if prox:
+    dia = "Hoy" if prox["fecha"] == hoy else f"{prox['fecha']:%d/%m/%Y}"
+    st.markdown(f'<div class="tarjeta"><div class="cat">{dia} · {prox["hora"]:%H:%M}</div>'
+                f'<div class="sub">{prox["duracion_min"] or "?"} min'
+                f'{" · " + prox["espacio"] if prox["espacio"] else ""} · {prox["tareas"]} tareas</div></div>',
+                unsafe_allow_html=True)
+    st.page_link("vistas/sesiones.py", label="Ir a Sesiones", icon=":material/arrow_forward:")
+else:
+    st.info("No hay sesiones programadas para este equipo.")
+
+# ------------------------------------------------------------------ cuerpo técnico
+st.subheader("Cuerpo técnico")
+tecnicos = leer(repo.listar_tecnicos, equipo_id)
+if not tecnicos:
+    st.caption("Sin técnicos registrados en este equipo.")
+for t in tecnicos:
+    st.markdown(f'<div class="tarjeta"><b>{t["nombre_completo"]}</b>'
+                f'<div class="sub">{(t["cargo"] or "cargo desconocido").capitalize()}</div></div>',
+                unsafe_allow_html=True)

@@ -5,14 +5,18 @@ from club import repositorio as repo
 from club.dominio import DISPONIBILIDAD, POSICIONES
 from club.importacion import (FilaImportada, clasificar, leer_archivo, normalizar_columnas,
                               plantilla_excel, validar, validar_fila)
-from vistas.comun import aviso_pendiente, escribir, leer, selector_equipo
+from vistas.comun import aviso_pendiente, escribir, leer, puede_aqui, selector_equipo, solo_lectura, usuario
 
 equipo_id, equipo = selector_equipo()
-st.title("Jugadores")
+st.title("Plantilla")
 st.caption(f"Equipo: {equipo}")
 aviso_pendiente()
 
-pestana_lista, pestana_importar, pestana_uno = st.tabs(["Plantilla", "Importar desde Excel", "Añadir uno"])
+puede_editar = puede_aqui("jugadores", equipo_id)
+puede_disp = puede_aqui("disponibilidad", equipo_id)
+es_personal_club = usuario().rol in ("entrenador", "directivo", "presidente")
+pestanas = st.tabs(["Plantilla"] + (["Importar desde Excel", "Añadir uno"] if puede_editar else []))
+pestana_lista = pestanas[0]
 
 # ----------------------------------------------------------------------------
 with pestana_lista:
@@ -20,15 +24,38 @@ with pestana_lista:
     if not jugadores:
         st.info("Este equipo aún no tiene jugadores. Impórtalos desde Excel o añádelos uno a uno.")
     else:
-        df = pd.DataFrame(jugadores).drop(columns=["id"])
-        st.caption(f"{len(df)} jugadores. Las celdas vacías son datos desconocidos.")
-        st.dataframe(df, hide_index=True, width="stretch", column_config={
-            "dorsal": "Dorsal", "nombre": "Nombre", "apellidos": "Apellidos",
-            "posicion": "Posición", "dni": "DNI",
+        df = pd.DataFrame(jugadores)
+        if not es_personal_club:      # los datos personales solo los ve el personal del club
+            df = df.drop(columns=["dni", "telefono", "email", "fecha_nacimiento"])
+        disponibles = int((df["disponibilidad"] == "disponible").sum())
+        st.caption(f"{len(df)} jugadores · {disponibles} disponibles. Las celdas vacías son datos desconocidos.")
+        config = {
+            "id": None, "dorsal": st.column_config.NumberColumn("Nº", width="small"),
+            "nombre": "Nombre", "apellidos": "Apellidos", "posicion": "Posición", "dni": "DNI",
             "fecha_nacimiento": st.column_config.DateColumn("Nacimiento", format="DD/MM/YYYY"),
             "altura_cm": "Altura (cm)", "peso_kg": "Peso (kg)", "telefono": "Teléfono",
-            "email": "Email", "disponibilidad": "Disponibilidad", "estado_ficha": "Ficha",
-        })
+            "email": "Email", "estado_ficha": "Ficha",
+            "disponibilidad": st.column_config.SelectboxColumn("Disponibilidad", options=DISPONIBILIDAD,
+                                                               required=True),
+        }
+        if puede_disp:
+            editado = st.data_editor(df, hide_index=True, width="stretch", column_config=config,
+                                     disabled=[c for c in df.columns if c != "disponibilidad"],
+                                     key=f"plantilla_{equipo_id}")
+            cambios = [(int(i), d) for i, d, antes in zip(editado["id"], editado["disponibilidad"],
+                                                          df["disponibilidad"]) if d != antes]
+            if st.button(f"Guardar disponibilidad ({len(cambios)} cambios)", type="primary",
+                         disabled=not cambios):
+                def _guardar(conn):
+                    return sum(repo.cambiar_disponibilidad(conn, j, equipo_id, d) for j, d in cambios)
+                ok, r = escribir(_guardar, permiso="disponibilidad", equipo_id=equipo_id)
+                if ok:
+                    st.session_state["aviso"] = f"Disponibilidad actualizada ({r} jugadores)."
+                    st.rerun()
+                st.error(r)
+        else:
+            st.dataframe(df, hide_index=True, width="stretch", column_config=config)
+            solo_lectura("Para cambiar la disponibilidad entra como entrenador de este equipo, directivo o presidente.")
 
 # ----------------------------------------------------------------------------
 def _tabla(filas: list[FilaImportada], detalle: str) -> pd.DataFrame:
@@ -37,6 +64,10 @@ def _tabla(filas: list[FilaImportada], detalle: str) -> pd.DataFrame:
         detalle: "; ".join(f.errores) if detalle == "Errores" else f.motivo,
     } for f in filas])
 
+
+if not puede_editar:
+    st.stop()          # el resto (importar / añadir) solo para quien puede editar jugadores
+pestana_importar, pestana_uno = pestanas[1], pestanas[2]
 
 with pestana_importar:
     st.markdown("Sube un **.xlsx** o **.csv** con una fila por jugador. Solo **Nombre** es obligatorio; "
@@ -103,7 +134,8 @@ with pestana_importar:
         a_guardar = grupos["nuevo"] + elegidos_dudosos
         if st.button(f"Guardar {len(a_guardar)} jugadores", type="primary", disabled=not a_guardar):
             with st.spinner("Guardando…"):
-                ok, resultado = escribir(repo.crear_jugadores, equipo_id, [f.datos for f in a_guardar])
+                ok, resultado = escribir(repo.crear_jugadores, equipo_id, [f.datos for f in a_guardar],
+                                      permiso="jugadores", equipo_id=equipo_id)
             if ok:
                 omitidos = len(filas) - len(a_guardar)
                 st.session_state["aviso"] = (f"Guardados {len(resultado)} jugadores en {equipo}. "
@@ -147,7 +179,8 @@ with pestana_uno:
             if fila.estado != "nuevo":
                 st.warning(f"No se ha guardado: {fila.motivo}.")
             else:
-                ok, resultado = escribir(repo.crear_jugadores, equipo_id, [datos])
+                ok, resultado = escribir(repo.crear_jugadores, equipo_id, [datos],
+                                         permiso="jugadores", equipo_id=equipo_id)
                 if ok:
                     st.session_state["aviso"] = f"Jugador {fila.descripcion} guardado en {equipo}."
                     st.rerun()

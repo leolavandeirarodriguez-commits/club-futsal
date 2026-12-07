@@ -5,15 +5,18 @@ import streamlit as st
 
 from club import repositorio as repo
 from club.dominio import TIPOS_ASISTENCIA
-from vistas.comun import aviso_pendiente, escribir, leer, selector_equipo
+from vistas.comun import aviso_pendiente, escribir, leer, puede_aqui, selector_equipo, solo_lectura
 
 equipo_id, equipo = selector_equipo()
-st.title("Sesiones y asistencia")
+st.title("Sesiones")
 st.caption(f"Equipo: {equipo}")
 aviso_pendiente()
 
+puede_lista = puede_aqui("asistencia", equipo_id)
+puede_crear = puede_aqui("sesiones", equipo_id)
 sesiones = leer(repo.listar_sesiones, equipo_id)
-pestana_lista, pestana_nueva = st.tabs(["Pasar lista", "Nueva sesión"])
+pestanas = st.tabs(["Pasar lista" if puede_lista else "Asistencia"] + (["Nueva sesión"] if puede_crear else []))
+pestana_lista = pestanas[0]
 
 
 def _propuesta(disponibilidad: str) -> str:
@@ -25,7 +28,8 @@ def _propuesta(disponibilidad: str) -> str:
 # ----------------------------------------------------------------------------
 with pestana_lista:
     if not sesiones:
-        st.info("No hay sesiones de este equipo. Crea una en la pestaña **Nueva sesión**.")
+        st.info("No hay sesiones de este equipo."
+                + (" Crea una en la pestaña **Nueva sesión**." if puede_crear else ""))
     else:
         ids = [s["id"] for s in sesiones]
         etiquetas = {s["id"]: f"{s['fecha']:%d/%m/%Y} · {s['hora']:%H:%M}"
@@ -39,7 +43,16 @@ with pestana_lista:
 
         lista = leer(repo.lista_asistencia, sesion_id)
         if not lista:
-            st.info("Este equipo no tiene jugadores. Añádelos en **Jugadores**.")
+            st.info("Este equipo no tiene jugadores. Añádelos en **Plantilla**.")
+        elif not puede_lista:
+            df = pd.DataFrame(lista)
+            df["tipo"] = df["tipo"].fillna("sin registrar")
+            st.dataframe(df, hide_index=True, width="stretch",
+                         column_order=["dorsal", "jugador", "tipo", "disponibilidad"],
+                         column_config={"dorsal": st.column_config.NumberColumn("Nº", width="small"),
+                                        "jugador": "Jugador", "tipo": "Asistencia",
+                                        "disponibilidad": "Disponibilidad"})
+            solo_lectura("Para pasar lista entra como entrenador de este equipo o presidente.")
         else:
             df = pd.DataFrame(lista)
             pendientes = int(df["tipo"].isna().sum())
@@ -69,7 +82,8 @@ with pestana_lista:
 
             if st.button("Guardar asistencia", type="primary"):
                 registros = list(zip(editado["jugador_id"].astype(int), editado["tipo"]))
-                ok, resultado = escribir(repo.guardar_asistencia, sesion_id, registros)
+                ok, resultado = escribir(repo.guardar_asistencia, sesion_id, registros,
+                                         permiso="asistencia", equipo_id=equipo_id)
                 if ok:
                     presentes = sum(1 for _, t in registros if t in ("asiste", "retraso"))
                     st.session_state.pop(f"todos_asiste_{sesion_id}", None)
@@ -80,6 +94,10 @@ with pestana_lista:
                     st.error(resultado)
 
 # ----------------------------------------------------------------------------
+if not puede_crear:
+    st.stop()
+pestana_nueva = pestanas[1]
+
 with pestana_nueva:
     tecnicos = leer(repo.listar_tecnicos, equipo_id)
     espacios = leer(repo.listar_espacios)
@@ -111,7 +129,8 @@ with pestana_nueva:
     if crear:
         ok, resultado = escribir(repo.crear_sesion, equipo_id, fecha, hora, tecnico_id=tecnico_id,
                                  espacio_id=espacio_id, duracion_min=duracion,
-                                 observaciones=observaciones.strip() or None)
+                                 observaciones=observaciones.strip() or None,
+                                 permiso="sesiones", equipo_id=equipo_id)
         if not ok:
             st.error(resultado)
         elif resultado is None:

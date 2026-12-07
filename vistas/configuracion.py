@@ -3,12 +3,18 @@ import streamlit as st
 
 from club import repositorio as repo
 from club.dominio import CARGOS
-from vistas.comun import aviso_pendiente, escribir, leer
+from club.importacion import normalizar_dni
+from club.permisos import ROLES
+from vistas.comun import aviso_pendiente, escribir, leer, puede_aqui
 
 st.title("Configuración")
+if not puede_aqui("configuracion"):           # también se comprueba al guardar
+    st.error("Solo el presidente puede cambiar la configuración.")
+    st.stop()
 aviso_pendiente()
 
-pestana_equipos, pestana_espacios, pestana_tecnicos = st.tabs(["Equipos", "Espacios", "Técnicos"])
+pestana_equipos, pestana_espacios, pestana_tecnicos, pestana_usuarios = st.tabs(
+    ["Equipos", "Espacios", "Técnicos", "Usuarios"])
 
 with pestana_equipos:
     equipos = leer(repo.listar_equipos)
@@ -27,7 +33,7 @@ with pestana_equipos:
             elif not (len(temporada) == 9 and temporada[4] == "-" and temporada.replace("-", "").isdigit()):
                 st.error("La temporada debe tener la forma 2026-2027.")
             else:
-                ok, r = escribir(repo.crear_equipo, categoria.strip(), temporada, nombre.strip() or None)
+                ok, r = escribir(repo.crear_equipo, categoria.strip(), temporada, nombre.strip() or None, permiso="configuracion")
                 if ok:
                     st.session_state["aviso"] = f"Equipo {nombre or categoria} {temporada} creado."
                     st.rerun()
@@ -46,7 +52,7 @@ with pestana_espacios:
             if not nombre.strip():
                 st.error("El nombre es obligatorio.")
             else:
-                ok, r = escribir(repo.crear_espacio, nombre.strip(), capacidad, ubicacion.strip() or None)
+                ok, r = escribir(repo.crear_espacio, nombre.strip(), capacidad, ubicacion.strip() or None, permiso="configuracion")
                 if ok:
                     st.session_state["aviso"] = f"Espacio «{nombre.strip()}» creado."
                     st.rerun()
@@ -79,8 +85,60 @@ with pestana_tecnicos:
                     st.error("El nombre es obligatorio.")
                 else:
                     ok, r = escribir(repo.crear_tecnico, equipo_id, nombre.strip(), apellidos.strip() or None,
-                                     cargo, telefono.strip() or None, email.strip().lower() or None)
+                                     cargo, telefono.strip() or None, email.strip().lower() or None,
+                                     permiso="configuracion")
                     if ok:
                         st.session_state["aviso"] = f"Técnico {nombre.strip()} añadido a {etiquetas[equipo_id]}."
                         st.rerun()
                     st.error(r)
+
+with pestana_usuarios:
+    st.caption("Personas que pueden entrar con su DNI. El invitado no necesita usuario.")
+    usuarios = leer(repo.listar_usuarios)
+    if usuarios:
+        df = pd.DataFrame(usuarios)
+        df["vinculado_a"] = df["tecnico"].fillna(df["jugador"])
+        df["rol"] = df["rol"].map(lambda r: ROLES[r]["nombre"])
+        st.dataframe(df[["nombre", "rol", "dni", "vinculado_a", "activo"]], hide_index=True, width="stretch",
+                     column_config={"nombre": "Nombre", "rol": "Cargo", "dni": "DNI",
+                                    "vinculado_a": "Técnico / jugador", "activo": "Activo"})
+    equipos = leer(repo.listar_equipos)
+    cargos = [k for k in ROLES if k != "invitado"]
+    rol = st.selectbox("Cargo del nuevo usuario", cargos, format_func=lambda k: ROLES[k]["nombre"])
+    tecnico_id = jugador_id = None
+    if rol in ("entrenador", "jugador") and equipos:
+        etiquetas = {e["id"]: e["etiqueta"] for e in equipos}
+        eq = st.selectbox("Equipo", list(etiquetas), format_func=etiquetas.get)
+        if rol == "entrenador":
+            opciones = {t["id"]: t["nombre_completo"] for t in leer(repo.listar_tecnicos, eq)}
+            tecnico_id = st.selectbox("Técnico", list(opciones), format_func=opciones.get,
+                                      index=None, placeholder="Elige el técnico")
+        else:
+            opciones = {j["id"]: f'{j["nombre"]} {j["apellidos"] or ""}'.strip()
+                        for j in leer(repo.listar_jugadores, eq)}
+            jugador_id = st.selectbox("Jugador", list(opciones), format_func=opciones.get,
+                                      index=None, placeholder="Elige el jugador")
+        nombre_defecto = (opciones.get(tecnico_id or jugador_id) or "")
+    else:
+        nombre_defecto = ""
+    with st.form("nuevo_usuario", clear_on_submit=True):
+        c1, c2 = st.columns(2)
+        nombre = c1.text_input("Nombre *", value=nombre_defecto)
+        dni_txt = c2.text_input("DNI *", max_chars=10, placeholder="12345678A")
+        if st.form_submit_button("Crear usuario", type="primary"):
+            dni, error = normalizar_dni(dni_txt)
+            if error or not dni:
+                st.error(error or "El DNI es obligatorio.")
+            elif not nombre.strip():
+                st.error("El nombre es obligatorio.")
+            elif rol == "entrenador" and not tecnico_id:
+                st.error("Elige qué técnico es (así solo podrá editar su equipo).")
+            elif rol == "jugador" and not jugador_id:
+                st.error("Elige qué jugador es.")
+            else:
+                ok, r = escribir(repo.crear_usuario, dni, nombre.strip(), rol, tecnico_id, jugador_id,
+                                 permiso="configuracion")
+                if ok:
+                    st.session_state["aviso"] = f"Usuario {nombre.strip()} ({ROLES[rol]['nombre']}) creado."
+                    st.rerun()
+                st.error(r)

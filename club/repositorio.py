@@ -29,6 +29,26 @@ def lista_asistencia(conn, sesion_id):    return _filas(conn, "lista_asistencia"
 def resumen_asistencia(conn, equipo_id):  return _filas(conn, "resumen_asistencia", equipo_id=equipo_id)
 def asistencia_por_sesion(conn, equipo_id): return _filas(conn, "asistencia_por_sesion", equipo_id=equipo_id)
 def contadores(conn):                     return _filas(conn, "contadores")[0]
+def equipos_resumen(conn):                return _filas(conn, "equipos_resumen")
+def listar_usuarios(conn):                return _filas(conn, "usuarios")
+
+
+def acceso(conn, dni: str, rol: str) -> dict | None:
+    filas = _filas(conn, "acceso", dni=dni, rol=rol)
+    return filas[0] if filas else None
+
+
+def proxima_sesion(conn, equipo_id, hoy):
+    filas = _filas(conn, "proxima_sesion", equipo_id=equipo_id, hoy=hoy)
+    return filas[0] if filas else None
+
+
+def resumen_club(conn, desde, hasta):     return _filas(conn, "resumen_club", desde=desde, hasta=hasta)[0]
+
+
+def ficha_asistencia(conn, jugador_id):
+    filas = _filas(conn, "ficha_asistencia", jugador_id=jugador_id)
+    return filas[0] if filas else None
 
 
 # --------------------------------------------------------------------------
@@ -79,3 +99,14 @@ def guardar_asistencia(conn, sesion_id: int, registros: list[tuple[int, str]]) -
     if filas:
         conn.execute(text(SQL["guardar_asistencia"]), filas)
     return len(filas)
+
+
+def crear_usuario(conn, dni, nombre, rol, tecnico_id=None, jugador_id=None) -> int:
+    return conn.execute(text(SQL["crear_usuario"]), dict(
+        dni=dni, nombre=nombre, rol=rol, tecnico_id=tecnico_id, jugador_id=jugador_id)).scalar_one()
+
+
+def cambiar_disponibilidad(conn, jugador_id: int, equipo_id: int, disponibilidad: str) -> bool:
+    """Solo cambia jugadores del equipo indicado (refuerza el permiso del entrenador)."""
+    return conn.execute(text(SQL["cambiar_disponibilidad"]), dict(
+        jugador_id=jugador_id, equipo_id=equipo_id, disponibilidad=disponibilidad)).scalar_one_or_none() is not None
