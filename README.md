@@ -20,6 +20,7 @@ asistencia, tareas, ejercicios y partidos de un club de fútbol sala.
 | `club/repositorio.py` | Lecturas y escrituras (transacciones) con SQLAlchemy. |
 | `club/importacion.py` | Lectura y validación de Excel/CSV de jugadores. |
 | `club/partidos.py` | Reglas de la hoja de partido (resultado y estadísticas). |
+| `club/dibujo.py` | Dibujo automático de la pista para ejercicios sin foto. |
 | `club/plan.py`, `club/almacen.py` | Plan de sesión e imágenes en el bucket privado `ejercicios`. |
 | `club/permisos.py` | Cargos y permisos. |
 | `club/dominio.py` | Valores permitidos y reglas compartidas. |

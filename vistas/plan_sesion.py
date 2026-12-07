@@ -4,6 +4,7 @@ from __future__ import annotations
 import streamlit as st
 
 from club import almacen
+from club.dibujo import dibujo_html
 from club import repositorio as repo
 from club.plan import (DIFICULTAD, IMAGEN_MAX_BYTES, TIPOS_TAREA, avisos_duracion, ruta_imagen,
                        validar_ejercicio, validar_imagen, validar_tarea)
@@ -57,14 +58,13 @@ def _ficha_ejercicio(e: dict, equipo_id: int, puede_editar: bool, hay_almacen: b
     with st.container(border=True):
         izq, der = st.columns([1, 2])
         with izq:
-            if e["imagen_path"] and hay_almacen:
-                contenido = _imagen(e["imagen_path"])
-                if contenido:
-                    st.image(contenido, width="stretch")
-                else:
-                    st.caption("🖼️ No se pudo cargar la imagen.")
+            contenido = _imagen(e["imagen_path"]) if e["imagen_path"] and hay_almacen else None
+            if contenido:
+                st.image(contenido, width="stretch")
             else:
-                st.caption("Sin imagen")
+                # Sin foto (o no se pudo cargar): dibujo de la pista, como en el prototipo
+                st.markdown(dibujo_html(e["id"], e["nombre"], e["tipo"]), unsafe_allow_html=True)
+                st.caption("Dibujo orientativo" + (" (no se pudo cargar la foto)" if e["imagen_path"] else ""))
         with der:
             st.markdown(f"**{e['orden']}. {e['nombre']}**" + (f" · {e['tipo']}" if e["tipo"] else ""))
             datos = []
