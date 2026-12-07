@@ -4,6 +4,9 @@ from __future__ import annotations
 import streamlit as st
 
 from club import repositorio as repo
+from sqlalchemy.exc import OperationalError
+
+from club.conexion import ConfiguracionInvalida
 from club.db import crear_motor, mensaje_error
 
 
@@ -12,10 +15,14 @@ def motor():
     return crear_motor()
 
 
+def _olvidar_conexion_si_falla(exc: Exception) -> None:
+    """Si falla la conexión o la configuración, al recargar se vuelve a leer los Secrets."""
+    if isinstance(exc, (OperationalError, ConfiguracionInvalida)):
+        motor.clear()
+
+
 def _mensaje(exc: Exception) -> str:
-    if isinstance(exc, RuntimeError):      # p. ej. falta DATABASE_URL (sin datos sensibles)
-        return str(exc)
-    return mensaje_error(exc)
+    return mensaje_error(exc)          # nunca incluye la contraseña
 
 
 def leer(funcion, *args):
@@ -24,6 +31,7 @@ def leer(funcion, *args):
         with motor().connect() as conn:
             return funcion(conn, *args)
     except Exception as exc:
+        _olvidar_conexion_si_falla(exc)
         st.error(_mensaje(exc))
         st.stop()
 
@@ -34,6 +42,7 @@ def escribir(funcion, *args, **kwargs):
         with motor().begin() as conn:
             return True, funcion(conn, *args, **kwargs)
     except Exception as exc:
+        _olvidar_conexion_si_falla(exc)
         return False, _mensaje(exc)
 
 

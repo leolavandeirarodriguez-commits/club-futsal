@@ -1,12 +1,14 @@
 """Conexión a PostgreSQL (Supabase) y traducción de errores a mensajes claros."""
 from __future__ import annotations
 
-import re
+import re  # noqa: F401  (usado en mensaje_error)
 
 from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import URL, Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 
+from club.conexion import (SERVIDORES_POOLER, USUARIO_POOLER, ConfiguracionInvalida, describir,
+                           partes_desde_secretos)
 from club.config import leer_secreto
 
 # Mensajes comprensibles para las restricciones de db/schema.sql
@@ -20,12 +22,40 @@ MENSAJES_RESTRICCION = {
 }
 
 
+_destino = {"texto": "sin configurar"}     # descripción segura de la última conexión
+
+
+def _probar(partes: dict, servidor: str):
+    """Intenta una conexión corta. Devuelve None si va bien, o el texto del error."""
+    import psycopg2
+    try:
+        psycopg2.connect(host=servidor, port=partes["puerto"], user=partes["usuario"],
+                         password=partes["contrasena"], dbname=partes["base"],
+                         connect_timeout=8, sslmode="require").close()
+        return None
+    except psycopg2.OperationalError as exc:
+        return str(exc).lower()
+
+
+def elegir_servidor(partes: dict) -> str:
+    """Si no se indicó servidor, prueba los del Session pooler de la región y usa el que responde."""
+    if partes["servidor"]:
+        return partes["servidor"]
+    ultimo_error = None
+    for servidor in SERVIDORES_POOLER:
+        error = _probar(partes, servidor)
+        if error is None or "password authentication failed" in error:
+            return servidor          # servidor correcto (si la contraseña falla, se explicará después)
+        ultimo_error = error
+    return SERVIDORES_POOLER[0] if ultimo_error else partes["servidor"]
+
+
 def crear_motor() -> Engine:
-    url = leer_secreto("DATABASE_URL")
-    if not url:
-        raise RuntimeError("Falta DATABASE_URL en los secretos (.env o Secrets de Streamlit).")
-    if url.startswith("postgresql://") or url.startswith("postgres://"):
-        url = "postgresql+psycopg2://" + url.split("://", 1)[1]
+    partes = partes_desde_secretos(leer_secreto)          # ConfiguracionInvalida si falta algo
+    partes["servidor"] = elegir_servidor(partes)
+    _destino["texto"] = describir(partes)
+    url = URL.create("postgresql+psycopg2", username=partes["usuario"], password=partes["contrasena"],
+                     host=partes["servidor"], port=partes["puerto"], database=partes["base"])
     return create_engine(
         url,
         pool_pre_ping=True,      # detecta conexiones caídas (p. ej. tras pausar Supabase)
@@ -35,41 +65,22 @@ def crear_motor() -> Engine:
     )
 
 
-def destino_conexion() -> str:
-    """Servidor, puerto y usuario de DATABASE_URL, SIN la contraseña (seguro de mostrar)."""
-    url = leer_secreto("DATABASE_URL") or ""
-    m = re.match(r"^[\w+]+://([^:@/]*)(?::[^@]*)?@([^/:?]+)(?::(\d+))?", url.strip())
-    if not m:
-        return "DATABASE_URL no tiene el formato postgresql://usuario:contraseña@servidor:puerto/postgres"
-    usuario, servidor, puerto = m.group(1), m.group(2), m.group(3) or "5432"
-    return f"servidor {servidor}, puerto {puerto}, usuario {usuario}"
-
-
 def diagnostico_conexion(exc: Exception) -> str:
     """Explica por qué falla la conexión, sin mostrar nunca la contraseña."""
     texto = str(getattr(exc, "orig", exc)).lower()
-    destino = destino_conexion()
-    if "db." in destino and ".supabase.co" in destino:
-        causa = ("Estás usando la dirección «Direct connection», que no funciona desde Streamlit. "
-                 "En Supabase pulsa Connect → Session pooler y copia esa dirección "
-                 "(contiene pooler.supabase.com:5432).")
-    elif "password authentication failed" in texto or "28p01" in texto:
-        causa = ("La contraseña no es correcta. Usa la contraseña de la BASE DE DATOS (no la de tu cuenta) "
-                 "y comprueba que no quedan los corchetes de [YOUR-PASSWORD]. Si acabas de cambiarla, "
-                 "espera un minuto y recarga.")
+    if "password authentication failed" in texto or "28p01" in texto:
+        causa = ("La contraseña no es correcta. Usa la contraseña de la BASE DE DATOS (no la de tu cuenta). "
+                 "Si acabas de cambiarla en Supabase, espera un minuto y recarga.")
     elif "tenant or user not found" in texto:
-        causa = ("El usuario no es correcto: con Session pooler debe ser postgres.qbivwvgijhpocipokeha "
-                 "(con el punto y el código del proyecto).")
+        causa = (f"El usuario o el servidor no corresponden al proyecto. Deja solo la línea DB_PASSWORD "
+                 f"en los Secrets (el usuario correcto es {USUARIO_POOLER}).")
     elif "could not translate host name" in texto or "name or service not known" in texto:
-        causa = "El nombre del servidor está mal escrito. Vuelve a copiar la dirección desde Supabase → Connect."
+        causa = "El nombre del servidor no existe. Deja solo la línea DB_PASSWORD en los Secrets."
     elif "timeout" in texto or "timed out" in texto or "network is unreachable" in texto:
-        causa = ("No hay respuesta del servidor. Comprueba que usas la dirección «Session pooler» "
-                 "y que el proyecto de Supabase no está en pausa.")
-    elif "invalid dsn" in texto or "invalid connection option" in texto or "missing" in texto:
-        causa = "La dirección DATABASE_URL está incompleta o mal pegada."
+        causa = "No hay respuesta del servidor. Comprueba en Supabase que el proyecto no está en pausa."
     else:
-        causa = ("Si el proyecto de Supabase estaba en pausa, reactívalo desde su panel y vuelve a intentarlo.")
-    return f"No se puede conectar con la base de datos ({destino}). {causa}"
+        causa = "Si el proyecto de Supabase estaba en pausa, reactívalo desde su panel y vuelve a intentarlo."
+    return f"No se puede conectar con la base de datos ({_destino['texto']}). {causa}"
 
 
 def mensaje_error(exc: Exception) -> str:
@@ -87,6 +98,8 @@ def mensaje_error(exc: Exception) -> str:
         if "violates not-null constraint" in texto:
             return "Falta un dato obligatorio."
         return "Los datos no cumplen las reglas de la base de datos. No se ha guardado nada."
+    if isinstance(exc, ConfiguracionInvalida):
+        return f"Configuración de la base de datos: {exc}"
     if isinstance(exc, OperationalError):
         return diagnostico_conexion(exc)
     if isinstance(exc, DBAPIError):
