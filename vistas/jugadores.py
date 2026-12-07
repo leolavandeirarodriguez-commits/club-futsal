@@ -25,6 +25,8 @@ with pestana_lista:
         st.info("Este equipo aún no tiene jugadores. Impórtalos desde Excel o añádelos uno a uno.")
     else:
         df = pd.DataFrame(jugadores)
+        for col in ("altura_cm", "peso_kg"):       # vacío (no «None») cuando el dato es desconocido
+            df[col] = pd.to_numeric(df[col], errors="coerce")
         if not es_personal_club:      # los datos personales solo los ve el personal del club
             df = df.drop(columns=["dni", "telefono", "email", "fecha_nacimiento"])
         disponibles = int((df["disponibilidad"] == "disponible").sum())
