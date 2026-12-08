@@ -1,0 +1,478 @@
+{
+  "entidades": [
+    {
+      "id": "e_espacio",
+      "nombre": "Espacio",
+      "atributos": [
+        "id",
+        "nombre",
+        "capacidad",
+        "ubicacion"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [],
+      "x": 120,
+      "y": 180
+    },
+    {
+      "id": "e_tecnico",
+      "nombre": "Técnico",
+      "atributos": [
+        "id",
+        "equipo_id",
+        "cargo",
+        "nombre",
+        "apellidos",
+        "telefono",
+        "email"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [
+        "equipo_id"
+      ],
+      "x": 560,
+      "y": 180
+    },
+    {
+      "id": "e_equipo",
+      "nombre": "Equipo",
+      "atributos": [
+        "id",
+        "categoria",
+        "temporada",
+        "nombre"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [],
+      "x": 1000,
+      "y": 180
+    },
+    {
+      "id": "e_partido",
+      "nombre": "Partido",
+      "atributos": [
+        "id",
+        "equipo_id",
+        "fecha",
+        "hora",
+        "rival",
+        "competicion",
+        "local_visitante",
+        "goles_favor",
+        "goles_contra"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [
+        "equipo_id"
+      ],
+      "x": 1440,
+      "y": 180
+    },
+    {
+      "id": "e_tarea",
+      "nombre": "Tarea",
+      "atributos": [
+        "id",
+        "sesion_id",
+        "orden",
+        "tipo",
+        "duracion_min",
+        "objetivo"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [
+        "sesion_id"
+      ],
+      "x": 120,
+      "y": 540
+    },
+    {
+      "id": "e_sesion",
+      "nombre": "Sesión",
+      "atributos": [
+        "id",
+        "equipo_id",
+        "tecnico_id",
+        "espacio_id",
+        "fecha",
+        "hora",
+        "duracion_min",
+        "observaciones"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [
+        "equipo_id",
+        "tecnico_id",
+        "espacio_id"
+      ],
+      "x": 560,
+      "y": 540
+    },
+    {
+      "id": "e_jugador",
+      "nombre": "Jugador",
+      "atributos": [
+        "id",
+        "equipo_id",
+        "dorsal",
+        "posicion",
+        "nombre",
+        "apellidos",
+        "dni",
+        "fecha_nacimiento",
+        "altura_cm",
+        "peso_kg",
+        "telefono",
+        "email",
+        "disponibilidad",
+        "estado_ficha"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [
+        "equipo_id"
+      ],
+      "x": 1000,
+      "y": 560
+    },
+    {
+      "id": "e_ejercicio",
+      "nombre": "Ejercicio",
+      "atributos": [
+        "id",
+        "tarea_id",
+        "orden",
+        "nombre",
+        "tipo",
+        "descripcion",
+        "duracion_min",
+        "dificultad",
+        "material",
+        "objetivo",
+        "imagen_path"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [
+        "tarea_id"
+      ],
+      "x": 120,
+      "y": 930
+    },
+    {
+      "id": "e_usuario",
+      "nombre": "Usuario",
+      "atributos": [
+        "id",
+        "dni",
+        "nombre",
+        "rol",
+        "tecnico_id",
+        "jugador_id",
+        "activo"
+      ],
+      "clave": [
+        "id"
+      ],
+      "foranea": [
+        "tecnico_id",
+        "jugador_id"
+      ],
+      "x": 1000,
+      "y": 960
+    }
+  ],
+  "correspondencias": [
+    {
+      "id": "r_cuerpo",
+      "nombre": "Cuerpo técnico",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 780,
+      "y": 180,
+      "conexiones": [
+        {
+          "entidad": "e_equipo",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_tecnico",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r_juega",
+      "nombre": "Juega",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 1220,
+      "y": 180,
+      "conexiones": [
+        {
+          "entidad": "e_equipo",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_partido",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r_realiza",
+      "nombre": "Se realiza en",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 340,
+      "y": 360,
+      "conexiones": [
+        {
+          "entidad": "e_espacio",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_sesion",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "r_dirige",
+      "nombre": "Dirige",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 560,
+      "y": 360,
+      "conexiones": [
+        {
+          "entidad": "e_tecnico",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_sesion",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "r_programa",
+      "nombre": "Programa",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 780,
+      "y": 360,
+      "conexiones": [
+        {
+          "entidad": "e_equipo",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_sesion",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r_pertenece",
+      "nombre": "Pertenece",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 1000,
+      "y": 360,
+      "conexiones": [
+        {
+          "entidad": "e_equipo",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_jugador",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r_compuesta",
+      "nombre": "Se compone de",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 340,
+      "y": 540,
+      "conexiones": [
+        {
+          "entidad": "e_sesion",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_tarea",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r_incluye",
+      "nombre": "Incluye",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 120,
+      "y": 740,
+      "conexiones": [
+        {
+          "entidad": "e_tarea",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_ejercicio",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r_asistencia",
+      "nombre": "Asistencia",
+      "atributos": [
+        "sesion_id",
+        "jugador_id",
+        "tipo"
+      ],
+      "clave": [
+        "sesion_id",
+        "jugador_id"
+      ],
+      "foranea": [
+        "sesion_id",
+        "jugador_id"
+      ],
+      "x": 780,
+      "y": 700,
+      "conexiones": [
+        {
+          "entidad": "e_sesion",
+          "cardinalidad": "N",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_jugador",
+          "cardinalidad": "M",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "r_participacion",
+      "nombre": "Participación",
+      "atributos": [
+        "partido_id",
+        "jugador_id",
+        "goles",
+        "asistencias",
+        "minutos",
+        "tarjetas_amarillas",
+        "tarjetas_rojas",
+        "faltas"
+      ],
+      "clave": [
+        "partido_id",
+        "jugador_id"
+      ],
+      "foranea": [
+        "partido_id",
+        "jugador_id"
+      ],
+      "x": 1440,
+      "y": 560,
+      "conexiones": [
+        {
+          "entidad": "e_partido",
+          "cardinalidad": "N",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_jugador",
+          "cardinalidad": "M",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "r_cuenta_jug",
+      "nombre": "Cuenta de jugador",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 1000,
+      "y": 790,
+      "conexiones": [
+        {
+          "entidad": "e_jugador",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_usuario",
+          "cardinalidad": "1",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "r_cuenta_tec",
+      "nombre": "Cuenta de técnico",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 700,
+      "y": 960,
+      "conexiones": [
+        {
+          "entidad": "e_tecnico",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e_usuario",
+          "cardinalidad": "1",
+          "obligatoria": false
+        }
+      ]
+    }
+  ]
+}
