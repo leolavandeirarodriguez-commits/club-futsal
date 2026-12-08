@@ -58,14 +58,3 @@ if entrar:
     st.session_state["usuario"] = usuario
     st.session_state.pop("equipo_actual", None)
     st.rerun()
-
-with st.expander("DNI de demostración (datos ficticios)"):
-    st.markdown("""
-| Cargo | DNI |
-|---|---|
-| Presidente | `76290154M` |
-| Directivo | `53418209L` |
-| Entrenador (Juvenil A) | `32145876H` |
-| Jugador (Jugador2) | `45126378X` |
-""")
-    st.caption("Solo para la demostración en clase. El presidente puede crear más usuarios en Configuración.")

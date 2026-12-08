@@ -77,5 +77,6 @@ clase con datos ficticios y la app está publicada como **privada** en Streamlit
       (lógica y SQL probados; pantallas pendientes de verificar en Streamlit Cloud).
 - [x] Fase 2: acceso por DNI con 5 cargos, permisos en servidor y aspecto del prototipo.
 - [x] Fase 3: partidos y estadísticas por jugador (modelo E-R), con balance y estadísticas de temporada.
+- [x] Datos de demostración: `python db/generar_demo.py [AAAA-MM-DD]` y cargar `db/seed_demo.sql` (vacía el esquema club).
 - [x] Fase 4: plan de sesión con tareas y ejercicios; imágenes en bucket privado de Supabase Storage (migración 003).
 - [x] Despliegue en Streamlit Community Cloud (app privada, conectada a Supabase por Session pooler).
