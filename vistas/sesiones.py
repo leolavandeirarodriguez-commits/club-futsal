@@ -68,9 +68,15 @@ with pestana_lista:
             df["tipo"] = [t if isinstance(t, str) else _propuesta(d)
                           for t, d in zip(df["tipo"], df["disponibilidad"])]
 
-            if st.button("Marcar a todos «asiste»"):
-                df["tipo"] = "asiste"
+            c_todos, c_reset = st.columns(2)
+            if c_todos.button("✅ Todos asisten", width="stretch",
+                              help="Marca a todos como «asiste»; luego cambia solo a los que falten."):
                 st.session_state[f"todos_asiste_{sesion_id}"] = True
+                st.session_state.pop(f"editor_{sesion_id}", None)
+            if c_reset.button("↺ Volver a la propuesta", width="stretch",
+                              help="Deshace los cambios sin guardar."):
+                st.session_state.pop(f"todos_asiste_{sesion_id}", None)
+                st.session_state.pop(f"editor_{sesion_id}", None)
             if st.session_state.get(f"todos_asiste_{sesion_id}"):
                 df["tipo"] = "asiste"
 
@@ -85,6 +91,13 @@ with pestana_lista:
                                                              required=True, width="medium"),
                     "disponibilidad": "Disponibilidad",
                 })
+
+            # Resumen en vivo: se actualiza con cada cambio en la tabla
+            cuenta = editado["tipo"].value_counts()
+            iconos = {"asiste": "✅", "retraso": "⏱️", "falta justificada": "🟡",
+                      "falta injustificada": "🔴", "lesionado": "🩹"}
+            st.markdown("  ·  ".join(f"{iconos[t]} **{int(cuenta.get(t, 0))}** {t}"
+                                     for t in TIPOS_ASISTENCIA))
 
             if st.button("Guardar asistencia", type="primary"):
                 registros = list(zip(editado["jugador_id"].astype(int), editado["tipo"]))
