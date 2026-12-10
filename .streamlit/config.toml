@@ -1,9 +1,9 @@
-# Colores del prototipo: pista azul y naranja de balón
+# Colores del prototipo: pista roja y naranja de balón
 [theme]
 base = "light"
 primaryColor = "#ff6a1a"
 backgroundColor = "#f3f5f9"
-secondaryBackgroundColor = "#e6ecf5"
+secondaryBackgroundColor = "#f7e4e4"
 textColor = "#0e1a2e"
 
 [client]
