@@ -13,7 +13,8 @@ h1 { font-weight: 800 !important; color: #b3202a; }
 [data-testid="stMetricValue"] { color: #c62828; font-weight: 700; }
 [data-testid="stSidebar"] { background: #b3202a; }
 [data-testid="stSidebar"] * { color: #ffffff; }
-[data-testid="stSidebar"] [data-baseweb="select"] > div { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.35); }
+[data-testid="stSidebar"] [data-baseweb="select"] > div { background: #ffffff; border-color: rgba(255,255,255,.6); }
+[data-testid="stSidebar"] [data-baseweb="select"] * { color: #0e1a2e !important; }
 [data-testid="stSidebar"] button { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.3); }
 .cargo { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.12); margin-bottom: 8px; }
 .cargo .punto { display:inline-block; width:12px; height:12px; border-radius:50%; background:#ff6a1a; margin-right:6px; }

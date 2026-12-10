@@ -49,15 +49,21 @@ if puede_aqui("resumen"):
 
 # ------------------------------------------------------------------ equipos
 st.subheader("Equipos")
-st.caption("Cambia de equipo en el selector de la barra lateral.")
+st.caption("Pulsa «Ver equipo» en una tarjeta (o usa el selector de la barra lateral).")
 columnas = st.columns(min(len(equipos), 4) or 1)
 for i, e in enumerate(equipos):
-    columnas[i % len(columnas)].markdown(
+    col = columnas[i % len(columnas)]
+    col.markdown(
         f'<div class="tarjeta {"activa" if e["id"] == equipo_id else ""}"><div class="cat">{e["nombre"] or e["categoria"]}</div>'
         f'<div class="sub">{e["categoria"]} · Temporada {e["temporada"]}</div>'
         f'<div class="nums"><div><b>{e["jugadores"]}</b><span>jugadores</span></div>'
         f'<div><b>{e["disponibles"]}</b><span>disponibles</span></div>'
         f'<div><b>{e["tecnicos"]}</b><span>técnicos</span></div></div></div>', unsafe_allow_html=True)
+    if e["id"] == equipo_id:
+        col.caption("✔ Equipo seleccionado")
+    elif col.button("Ver equipo", key=f"ver_equipo_{e['id']}", width="stretch"):
+        st.session_state["equipo_actual"] = e["id"]
+        st.rerun()
 
 # ------------------------------------------------------------------ esta semana
 st.subheader(f"Próxima sesión · {equipo}")
