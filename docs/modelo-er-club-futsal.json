@@ -181,17 +181,12 @@
         "dni",
         "nombre",
         "rol",
-        "tecnico_id",
-        "jugador_id",
         "activo"
       ],
       "clave": [
         "id"
       ],
-      "foranea": [
-        "tecnico_id",
-        "jugador_id"
-      ],
+      "foranea": [],
       "x": 1000,
       "y": 960
     }
@@ -256,7 +251,7 @@
         {
           "entidad": "e_sesion",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true
         }
       ]
     },
@@ -277,7 +272,7 @@
         {
           "entidad": "e_sesion",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true
         }
       ]
     },
@@ -435,9 +430,17 @@
     {
       "id": "r_cuenta_jug",
       "nombre": "Cuenta de jugador",
-      "atributos": [],
-      "clave": [],
-      "foranea": [],
+      "atributos": [
+        "usuario_id",
+        "jugador_id"
+      ],
+      "clave": [
+        "usuario_id"
+      ],
+      "foranea": [
+        "usuario_id",
+        "jugador_id"
+      ],
       "x": 1000,
       "y": 790,
       "conexiones": [
@@ -456,9 +459,17 @@
     {
       "id": "r_cuenta_tec",
       "nombre": "Cuenta de técnico",
-      "atributos": [],
-      "clave": [],
-      "foranea": [],
+      "atributos": [
+        "usuario_id",
+        "tecnico_id"
+      ],
+      "clave": [
+        "usuario_id"
+      ],
+      "foranea": [
+        "usuario_id",
+        "tecnico_id"
+      ],
       "x": 700,
       "y": 960,
       "conexiones": [
