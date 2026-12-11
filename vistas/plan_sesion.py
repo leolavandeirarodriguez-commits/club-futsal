@@ -158,7 +158,8 @@ def _reordenar_tareas(tareas: list[dict], sesion_id: int, equipo_id: int) -> Non
     """Cambiar el orden de las tareas arrastrándolas (o con flechas si el componente no está)."""
     etiquetas = {f"{t['orden']}. {t['tipo']}" + (f" · {t['duracion_min']} min" if t["duracion_min"] else ""): t["id"]
                  for t in tareas}
-    with st.expander("↕️ Cambiar el orden de las tareas", expanded=False):
+    with st.container(border=True):
+        st.markdown("**↕️ Orden de las tareas**")
         try:
             from streamlit_sortables import sort_items
         except ImportError:
@@ -220,6 +221,16 @@ def mostrar_plan(sesion_id: int, equipo_id: int, puede_editar: bool) -> None:
         titulo = (f"{t['orden']}. {t['tipo']}" + (f" · {t['duracion_min']} min" if t["duracion_min"] else "")
                   + f" · {len(ej_t)} ejercicio{'s' if len(ej_t) != 1 else ''}")
         with st.expander(titulo, expanded=len(tareas) <= 2):
+            if puede_editar and len(tareas) > 1:
+                ids = [x["id"] for x in tareas]
+                i = ids.index(t["id"])
+                b1, b2, _ = st.columns([1, 1, 3])
+                if b1.button("⬆️ Subir", key=f"subir_tarea_{t['id']}", disabled=i == 0, width="stretch"):
+                    ids[i - 1], ids[i] = ids[i], ids[i - 1]
+                    _guardar_orden(sesion_id, equipo_id, ids, tareas)
+                if b2.button("⬇️ Bajar", key=f"bajar_tarea_{t['id']}", disabled=i == len(ids) - 1, width="stretch"):
+                    ids[i + 1], ids[i] = ids[i], ids[i + 1]
+                    _guardar_orden(sesion_id, equipo_id, ids, tareas)
             if t["objetivo"]:
                 st.markdown(f"**Objetivo:** {t['objetivo']}")
             for e in ej_t:
