@@ -201,6 +201,22 @@ def borrar_ejercicio(conn, ejercicio_id, equipo_id) -> list[str]:
     return [f[0] for f in filas if f[0]]
 
 
+def reordenar_tareas(conn, sesion_id, equipo_id, ids_en_orden: list[int]) -> int:
+    """Pone las tareas de la sesión en el orden indicado (1, 2, 3...) en una sola transacción.
+
+    Primero se apartan los números actuales (+1000) para no chocar con UNIQUE(sesion_id, orden).
+    """
+    actuales = {f["id"] for f in tareas_sesion(conn, sesion_id)}
+    if set(ids_en_orden) != actuales or len(ids_en_orden) != len(actuales):
+        raise ValueError("El nuevo orden no coincide con las tareas de la sesión. Recarga la página.")
+    if conn.execute(text(SQL["aparcar_orden_tareas"]),
+                    dict(sesion_id=sesion_id, equipo_id=equipo_id)).rowcount != len(actuales):
+        raise ValueError("Ese elemento no existe o no pertenece a este equipo.")
+    for n, tarea_id in enumerate(ids_en_orden, start=1):
+        _uno(conn, "poner_orden_tarea", orden=n, tarea_id=tarea_id, sesion_id=sesion_id)
+    return len(ids_en_orden)
+
+
 def borrar_tarea(conn, tarea_id, equipo_id) -> list[str]:
     """Borra la tarea y sus ejercicios. Devuelve las rutas de imagen que hay que borrar."""
     rutas = [f[0] for f in conn.execute(text(SQL["imagenes_tarea"]), dict(tarea_id=tarea_id)).all()]

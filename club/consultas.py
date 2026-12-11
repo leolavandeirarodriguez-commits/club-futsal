@@ -256,6 +256,12 @@ SQL = {
         RETURNING e.imagen_path""",
     "imagenes_tarea": """
         SELECT e.imagen_path FROM club.ejercicios e WHERE e.tarea_id = :tarea_id AND e.imagen_path IS NOT NULL""",
+    "aparcar_orden_tareas": """
+        UPDATE club.tareas t SET orden = t.orden + 1000 FROM club.sesiones s
+        WHERE t.sesion_id = :sesion_id AND s.id = t.sesion_id AND s.equipo_id = :equipo_id""",
+    "poner_orden_tarea": """
+        UPDATE club.tareas SET orden = :orden WHERE id = :tarea_id AND sesion_id = :sesion_id
+        RETURNING id""",
     "borrar_tarea": """
         DELETE FROM club.tareas t USING club.sesiones s
         WHERE t.id = :tarea_id AND s.id = t.sesion_id AND s.equipo_id = :equipo_id

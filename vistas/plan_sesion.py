@@ -144,6 +144,44 @@ def _form_ejercicio(tarea: dict, equipo_id: int, hay_almacen: bool) -> None:
     st.rerun()
 
 
+def _guardar_orden(sesion_id: int, equipo_id: int, ids: list[int], tareas: list[dict]) -> None:
+    ok, resultado = escribir(repo.reordenar_tareas, sesion_id, equipo_id, ids, permiso="sesiones", equipo_id=equipo_id)
+    if ok:
+        tipos = {t["id"]: t["tipo"] for t in tareas}
+        st.session_state["aviso"] = "Nuevo orden de tareas: " + " → ".join(tipos[i] for i in ids) + "."
+        st.rerun()
+    else:
+        st.error(resultado)
+
+
+def _reordenar_tareas(tareas: list[dict], sesion_id: int, equipo_id: int) -> None:
+    """Cambiar el orden de las tareas arrastrándolas (o con flechas si el componente no está)."""
+    etiquetas = {f"{t['orden']}. {t['tipo']}" + (f" · {t['duracion_min']} min" if t["duracion_min"] else ""): t["id"]
+                 for t in tareas}
+    with st.expander("↕️ Cambiar el orden de las tareas", expanded=False):
+        try:
+            from streamlit_sortables import sort_items
+        except ImportError:
+            sort_items = None
+        if sort_items:
+            st.caption("Arrastra una tarea a otra posición; el nuevo orden se guarda solo.")
+            nuevo = sort_items(list(etiquetas), direction="vertical", key=f"orden_tareas_{sesion_id}")
+            if nuevo and list(nuevo) != list(etiquetas):
+                _guardar_orden(sesion_id, equipo_id, [etiquetas[e] for e in nuevo], tareas)
+        else:
+            st.caption("Usa las flechas para subir o bajar una tarea.")
+            ids = [t["id"] for t in tareas]
+            for i, (etq, tid) in enumerate(etiquetas.items()):
+                c1, c2, c3 = st.columns([6, 1, 1])
+                c1.write(etq)
+                if c2.button("↑", key=f"sube_{tid}", disabled=i == 0):
+                    ids[i - 1], ids[i] = ids[i], ids[i - 1]
+                    _guardar_orden(sesion_id, equipo_id, ids, tareas)
+                if c3.button("↓", key=f"baja_{tid}", disabled=i == len(ids) - 1):
+                    ids[i + 1], ids[i] = ids[i], ids[i + 1]
+                    _guardar_orden(sesion_id, equipo_id, ids, tareas)
+
+
 def mostrar_plan(sesion_id: int, equipo_id: int, puede_editar: bool) -> None:
     s = leer(repo.sesion_detalle, sesion_id)
     if not s:
@@ -173,6 +211,8 @@ def mostrar_plan(sesion_id: int, equipo_id: int, puede_editar: bool) -> None:
     st.subheader("Tareas")
     if not tareas:
         st.caption("Esta sesión aún no tiene tareas.")
+    if puede_editar and len(tareas) > 1:
+        _reordenar_tareas(tareas, sesion_id, equipo_id)
     for t in tareas:
         ej_t = [e for e in ejercicios if e["tarea_id"] == t["id"]]
         titulo = (f"{t['orden']}. {t['tipo']}" + (f" · {t['duracion_min']} min" if t["duracion_min"] else "")
