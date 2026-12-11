@@ -165,8 +165,10 @@ def _reordenar_tareas(tareas: list[dict], sesion_id: int, equipo_id: int) -> Non
             sort_items = None
         if sort_items:
             st.caption("Arrastra una tarea a otra posición; el nuevo orden se guarda solo.")
-            nuevo = sort_items(list(etiquetas), direction="vertical", key=f"orden_tareas_{sesion_id}")
-            if nuevo and list(nuevo) != list(etiquetas):
+            # La clave cambia con el orden guardado: así el componente se reinicia tras guardar
+            clave = f"orden_tareas_{sesion_id}_" + "-".join(str(t["id"]) for t in tareas)
+            nuevo = sort_items(list(etiquetas), direction="vertical", key=clave)
+            if nuevo and all(e in etiquetas for e in nuevo) and list(nuevo) != list(etiquetas):
                 _guardar_orden(sesion_id, equipo_id, [etiquetas[e] for e in nuevo], tareas)
         else:
             st.caption("Usa las flechas para subir o bajar una tarea.")
